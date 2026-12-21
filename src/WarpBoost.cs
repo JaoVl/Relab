@@ -6,9 +6,9 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
-    // Troca as velocidades de warp do jogo enquanto o LabRelay trabalha e devolve as originais no fim
+    // Troca as velocidades de warp do jogo enquanto o Relab trabalha e devolve as originais no fim
     class WarpBoost
     {
         public const double StretchSeconds = 4; // duração real de cada trecho

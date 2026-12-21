@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Cópia de um planeta só para o mapa: a forma e a textura dele, sem nuvens, sombras nem efeitos de outros mods.
     // Fica desligada fora da foto, então nenhuma outra câmera a vê.
@@ -14,7 +14,7 @@ namespace LabRelay
 
         public Globe(CelestialBody b)
         {
-            body = b; go = new GameObject("LabRelayPlaneta " + b.bodyName, typeof(MeshFilter), typeof(MeshRenderer)); go.layer = Layer; go.SetActive(false);
+            body = b; go = new GameObject("RelabPlaneta " + b.bodyName, typeof(MeshFilter), typeof(MeshRenderer)); go.layer = Layer; go.SetActive(false);
             var mesh = b.scaledBody.GetComponent<MeshFilter>(); var game = b.scaledBody.GetComponent<Renderer>();
             go.GetComponent<MeshFilter>().sharedMesh = mesh == null ? null : mesh.sharedMesh;
             var r = go.GetComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
@@ -47,7 +47,7 @@ namespace LabRelay
                 var data = c.GetType().GetField("scaledBody", any).GetValue(c); var type = data.GetType();
                 if (!(bool)type.GetProperty("Loaded", any).GetValue(data, null) && !(bool)type.GetProperty("IsLoading", any).GetValue(data, null)) type.GetMethod("Load", any, null, Type.EmptyTypes, null).Invoke(data, null);
             }
-            catch (Exception e) { tries = 99; Debug.LogWarning("[LabRelay] textura de " + body.bodyName + ": " + e.Message); }
+            catch (Exception e) { tries = 99; Debug.LogWarning("[Relab] textura de " + body.bodyName + ": " + e.Message); }
         }
         // Giro próprio: igual ao do jogo, ou andando "turn" graus por conta própria enquanto o mapa está atrasado em relação ao warp
         Quaternion look; bool started;
@@ -56,7 +56,7 @@ namespace LabRelay
             if (real || !started) { look = body.scaledBody.transform.rotation; started = true; }
             else look = Quaternion.AngleAxis(body.rotationPeriod < 0 ? turn : -turn, Vector3.up) * look;
         }
-        public void Place(Vector3 at) { var t = go.transform; t.position = at; t.rotation = look; t.localScale = body.scaledBody.transform.lossyScale; }
+        public void Place(Vector3 at, float grow) { var t = go.transform; t.position = at; t.rotation = look; t.localScale = body.scaledBody.transform.lossyScale * grow; }
         public void Show(bool on) { go.SetActive(on); }
         void Free() { if (copy != null) { copy.Release(); UnityEngine.Object.Destroy(copy); } copy = null; }
         public void Destroy() { Free(); if (own != null) UnityEngine.Object.Destroy(own); UnityEngine.Object.Destroy(go); }

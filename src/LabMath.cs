@@ -1,5 +1,5 @@
 using System;
-namespace LabRelay
+namespace Relab
 {
     // Mesma conta do ModuleScienceConverter: dD/dt = -k*D ; dS/dt = mult*k*D ; para se S passar do limite.
     public static class LabMath

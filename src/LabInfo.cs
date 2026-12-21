@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Retrato de um laboratório em um instante, com as contas de tempo e ciência
     public enum Goal { Full, Half, Smart, All }

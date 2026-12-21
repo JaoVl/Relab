@@ -5,23 +5,23 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Aba Relay: manda experimentos da nave no controle para outra nave, pelo caminho de sinal mais forte
     class RelayPage : IPage
     {
         const float X = Ui.RightX, W = Ui.RightW;
         static Guid target; // lembra o destino entre uma abertura e outra
-        class Place { public Vessel v; public Route route; public Row row; }
+        class Place { public Vessel v; public Route route; public Row row; public bool holds; }
 
-        readonly LabRelayAddon addon; readonly ListPanel cargo, places; readonly MapPanel map; readonly EnergyBar energy;
+        readonly RelabAddon addon; readonly ListPanel cargo, places; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice;
         readonly Button pick, send, stop; readonly TextMeshProUGUI pickText, sendText; readonly Dial data, signal; readonly TextMeshProUGUI speed, left, count, power;
         readonly Dictionary<string, Row> rows = new Dictionary<string, Row>(); readonly HashSet<string> off = new HashSet<string>(); // "off" = desmarcados
         List<CargoItem> items = new List<CargoItem>(); List<Place> spots = new List<Place>(); string itemsKey, spotsKey; bool choosing;
-        Vessel ship, dest; Route route;
+        RelayJob heard; Vessel ship, dest; Route route; IScienceDataTransmitter antenna;
         public RectTransform Root { get; private set; }
 
-        public RelayPage(LabRelayAddon a, Transform win)
+        public RelayPage(RelabAddon a, Transform win)
         {
             addon = a; Root = Ui.Node("relay", win, 0, 0, 1920, 1060);
             cargo = new ListPanel(Root, -640, -32, 956); cargo.title.text = Text.L("expTitle");
@@ -32,12 +32,12 @@ namespace LabRelay
             stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopRelay()); Ui.Txt(stop.transform, 0, 0, 600, 44, 26, Ui.Orange, Text.L("rlStop"));
             data = new Dial(Root, -195, Ui.Orange, Text.L("rlData")); signal = new Dial(Root, 125, Ui.Green, Text.L("rlSignal"));
             speed = Ui.Card4(Root, 0, Text.L("rlSpeed")); left = Ui.Card4(Root, 1, Text.L("rlLeft")); count = Ui.Card4(Root, 2, Text.L("rlCount")); power = Ui.Card4(Root, 3, Text.L("rlCost"));
-            energy = new EnergyBar(Root, 614, -476, 632); Choose(false);
+            energy = new EnergyBar(Root, 614, -476, 632); notice = new Notice(Root, X, -40); if (!Busy) heard = addon.Relay; Choose(false);
         }
         bool Busy { get { return addon.Relay != null && addon.Relay.Running; } }
         List<CargoItem> Picked { get { return items.Where(i => !i.sent && !off.Contains(i.key)).ToList(); } }
 
-        public void Choose(bool on) { choosing = on && !Busy; cargo.Show(!choosing); places.Show(choosing); }
+        public void Choose(bool on) { map.choosing = choosing = on && !Busy; cargo.Show(!choosing); places.Show(choosing); }
         public void Aim(Vessel v) { target = v.id; Choose(false); Read(); }
         public void Send()
         {
@@ -49,11 +49,13 @@ namespace LabRelay
         {
             var job = addon.Relay; bool busy = Busy;
             ship = busy ? job.From : HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
+            antenna = RelayJob.Antenna(ship);
             ReadCargo(job);
-            ReadPlaces(ship == null ? null : new Signals(ship));
-            var spot = spots.FirstOrDefault(p => p.v.id == target); dest = busy ? job.To : spot == null ? null : spot.v;
-            route = busy ? job.Path : spot == null ? null : spot.route;
-            map.Show(ship, true); map.Aim(dest, route);
+            var signals = ship == null ? null : new Signals(ship); ReadPlaces(signals);
+            var spot = spots.FirstOrDefault(p => p.v.id == target && p.holds); dest = busy ? job.To : spot == null ? null : spot.v;
+            route = busy ? job.Path : spot == null ? null : antenna == null ? spot.route : Signals.Split(ship, dest, spot.route, antenna.DataRate);
+            if (job != null && job != heard && !job.Running) { heard = job; if (job.Result != "parado") Sound.Play(job.Failed ? Tone.Fail : Tone.Done, 1.3f); }
+            map.Show(ship, true); if (signals != null) { map.relays = signals.Relays; map.net = signals.Net(ship, dest); } map.Aim(dest, route);
         }
         void ReadCargo(RelayJob job)
         {
@@ -73,17 +75,17 @@ namespace LabRelay
         static string Id(CargoItem i) { return i.sent ? "enviado " + i.key + i.GetHashCode() : i.key; }
         void ReadPlaces(Signals s)
         {
-            var list = s == null ? new List<Place>() : FlightGlobals.Vessels.Where(v => v != ship && Storage.Has(v)).Select(v => new Place { v = v, route = s.To(v) })
-                .OrderByDescending(p => p.route == null ? 0 : p.route.signal).ThenBy(p => p.v.vesselName).ToList();
-            string k = string.Join("|", list.Select(p => p.v.id + p.v.vesselName + p.v.mainBody.bodyName + p.v.situation).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            var list = s == null ? new List<Place>() : FlightGlobals.Vessels.Where(v => v != ship && Storage.Craft(v)).Select(v => new Place { v = v, route = s.To(v), holds = Storage.Has(v) })
+                .OrderByDescending(p => p.holds).ThenByDescending(p => p.route == null ? 0 : p.route.signal).ThenBy(p => p.v.vesselName).ToList();
+            string k = string.Join("|", list.Select(p => p.v.id + p.v.vesselName + p.v.mainBody.bodyName + p.v.situation + p.holds).OrderBy(x => x, StringComparer.Ordinal).ToArray());
             if (k == spotsKey) foreach (var p in list) p.row = spots.First(o => o.v.id == p.v.id).row;
             else
             {
                 spotsKey = k; foreach (var p in spots) places.Remove(p.row);
                 foreach (var p in list)
                 {
-                    var v = p.v;
-                    p.row = places.Add(Icons.Ship(Labs.Any(v)), Icons.Planet(v.mainBody.name), v.GetDisplayName(), v.mainBody.displayName.LocalizeRemoveGender() + " - " + Vessel.GetSituationString(v), () => Aim(v));
+                    var v = p.v; bool can = p.holds;
+                    p.row = places.Add(Icons.Ship(v.vesselType != VesselType.Probe && v.vesselType != VesselType.Relay), Icons.Planet(v.mainBody.name), v.GetDisplayName(), v.mainBody.displayName.LocalizeRemoveGender() + " - " + Vessel.GetSituationString(v), () => { if (can) Aim(v); });
                 }
                 places.Fit(list.Count, true); places.empty.text = list.Count == 0 ? Text.L("rlNoPlaces") : "";
             }
@@ -94,11 +96,12 @@ namespace LabRelay
         {
             var job = addon.Relay; bool busy = Busy, mine = job != null && job.From == ship && (busy || job.To == dest); var picked = Picked; double size = picked.Sum(i => i.data.dataAmount);
             if (busy) route = job.Path;
-            var antenna = RelayJob.Antenna(ship); double rate = RelayJob.Rate(antenna, route); string hops = route == null ? "-" : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", route.Jumps.ToString());
+            double rate = RelayJob.Rate(antenna, route); string hops = route == null ? "-" : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", route.Jumps.ToString());
             title.text = ship == null ? "Relay" : ship.GetDisplayName() + (dest == null ? "" : "  >  " + dest.GetDisplayName());
             phase.color = busy ? Ui.Orange : Ui.Dim;
             phase.text = busy ? job.Phase : ship == null ? "" : antenna == null ? Text.L("rlNoAntenna") : dest == null ? Text.L("rlPick") : route == null ? Text.L("rlNoSignal")
-                : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlVia", string.Join(", ", route.stops.Skip(1).Take(route.Jumps - 1).Select(p => p.Name).ToArray()));
+                : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlVia", string.Join(", ", route.stops.Skip(1).Take(route.Jumps - 1).Select(p => p.Name).Concat(route.also.Select(o => "+ " + string.Join(", ", o.stops.Skip(1).Take(o.Jumps - 1).Select(p => p.Name).ToArray()))).ToArray())) + (route.slow != null && antenna.DataRate * Signals.Pass(route.first) > route.Flow * 1.02 ? "  -  " + Text.L("rlSlow", route.slow.Name, route.Flow.ToString("N1")) : "");
+            notice.Set(job, job != null && job.Failed, job == null ? "" : job.Phase, job != null && job.Result == "sumiu");
             map.Flow(busy && job.Speed > 0, busy);
 
             for (int n = 0; n < items.Count; n++) PaintCargo(items[n], n, busy ? job : null);
@@ -106,11 +109,11 @@ namespace LabRelay
             for (int n = 0; n < spots.Count; n++)
             {
                 var p = spots[n]; bool sel = p.v.id == target; places.Place(p.row, n);
-                places.Paint(p.row, sel ? Ui.Lime : p.route == null ? ListPanel.Gray : ListPanel.White, sel, p.route == null,
-                    p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.signal * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
+                places.Paint(p.row, sel ? Ui.Lime : p.route == null || !p.holds ? ListPanel.Gray : ListPanel.White, sel, p.route == null || !p.holds,
+                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.signal * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
             }
 
-            pickText.text = (dest == null ? Text.L("rlPick") : Text.L("rlTo", dest.GetDisplayName())) + (dest == null && !choosing ? "" : "\n<size=16>" + Text.L(choosing ? "rlBack" : "rlChange") + "</size>");
+            pickText.text = (choosing ? Text.L("rlBack") : dest == null ? Text.L("rlPick") : Text.L("rlTo", dest.GetDisplayName())) + "";
             sendText.text = Text.L("rlSend") + "\n<size=16>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
             pick.gameObject.SetActive(!busy); send.gameObject.SetActive(!busy); stop.gameObject.SetActive(busy);
             pick.interactable = ship != null; send.interactable = dest != null && route != null && antenna != null && picked.Count > 0;

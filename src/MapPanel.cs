@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Linhas por cima da imagem do mapa (órbitas e pontos)
     class MapLines : MaskableGraphic
@@ -15,7 +15,19 @@ namespace LabRelay
         const float Soft = 1.3f; // largura da borda que some aos poucos
         readonly List<Seg> segs = new List<Seg>();
         public void Clear() { segs.Clear(); }
-        public void Line(Vector2 a, Vector2 b, Color c, float w) { segs.Add(new Seg { a = a, b = b, c = c, w = w }); }
+        // Só entra o pedaço que cabe no quadro: perto da câmera uma linha pode ter milhares de pontos de comprimento
+        public void Line(Vector2 a, Vector2 b, Color c, float w)
+        {
+            var half = rectTransform.sizeDelta / 2 + new Vector2(8, 8); float t0 = 0, t1 = 1; var d = b - a;
+            if (!Cut(-d.x, a.x + half.x, ref t0, ref t1) || !Cut(d.x, half.x - a.x, ref t0, ref t1) || !Cut(-d.y, a.y + half.y, ref t0, ref t1) || !Cut(d.y, half.y - a.y, ref t0, ref t1)) return;
+            segs.Add(new Seg { a = a + d * t0, b = a + d * t1, c = c, w = w });
+        }
+        static bool Cut(float p, float q, ref float t0, ref float t1)
+        {
+            if (p == 0) return q >= 0;
+            float r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+            return true;
+        }
         public void Dot(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r }); }
         public void Glow(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r, glow = true }); }
         protected override void OnPopulateMesh(VertexHelper vh)
@@ -49,12 +61,14 @@ namespace LabRelay
     class MapPanel : MonoBehaviour, IDragHandler, IScrollHandler
     {
         const float Tan = 0.364f; // metade da altura da imagem, por unidade de distância
-        RectTransform rt; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, destName, bodyName;
+        RectTransform rt; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, destName, bodyName, otherName;
         readonly List<TextMeshProUGUI> moonNames = new List<TextMeshProUGUI>(), stopNames = new List<TextMeshProUGUI>();
         readonly List<Globe> globes = new List<Globe>(); readonly List<CelestialBody> solid = new List<CelestialBody>(); // "solid" = os que escondem linhas
+        readonly List<CelestialBody> near = new List<CelestialBody>(); CelestialBody parent; // astros em volta que o mapa desenha
+        static CelestialBody Root(CelestialBody b) { while (b.orbit != null && b.referenceBody != null && b.referenceBody != b && b.referenceBody != Planetarium.fetch.Sun) b = b.referenceBody; return b; }
         Vessel vessel, dest; CelestialBody body; Route route; bool follow, flowing, sending;
-        float yaw, pitch = 25, dist = 300, minDist = 1, maxDist = 1e6f, wantYaw, wantPitch, wantDist, flow; Vector3 focus; bool gliding;
-        Vector3 wantOffset; bool touched; string fitted;
+        float yaw, pitch = 25, dist = 300, minDist = 1, maxDist = 1e6f, wantYaw, wantPitch, wantDist; Vector3 focus; bool gliding;
+        float hurry = 1; Vector3 wantOffset; bool touched; string fitted;
         double shipUT; bool dirty = true; readonly Dictionary<CelestialBody, double> spin = new Dictionary<CelestialBody, double>(), moonUT = new Dictionary<CelestialBody, double>(); // o tempo que o mapa mostra
 
         public static MapPanel Create(Transform parent, float x, float y, float w, float h)
@@ -63,13 +77,12 @@ namespace LabRelay
             var img = Ui.Node("mapa", shape.transform, 0, 0, w, h, typeof(RawImage));
             var m = img.gameObject.AddComponent<MapPanel>(); m.rt = img;
             m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 8; img.GetComponent<RawImage>().texture = m.tex;
-            m.cam = new GameObject("LabRelayMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;
+            m.cam = new GameObject("RelabMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;
             m.cam.cullingMask = 1 << Globe.Layer; m.cam.renderingPath = RenderingPath.Forward; m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(9, 8, 12, 255); m.cam.aspect = w / h;
             m.lamp = new GameObject("luz").AddComponent<Light>(); m.lamp.transform.SetParent(m.cam.transform, false); m.lamp.transform.localRotation = Quaternion.Euler(12, 18, 0);
             m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 1.35f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
             var l = Ui.Node("linhas", img, 0, 0, w, h, typeof(CanvasRenderer)); m.lines = l.gameObject.AddComponent<MapLines>(); m.lines.raycastTarget = false;
-            m.bodyName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.shipName = Ui.Txt(img, 0, 0, 320, 26, 18, Ui.Lime, ""); m.destName = Ui.Txt(img, 0, 0, 320, 26, 18, Ui.Bright, "");
-            Ui.Txt(img, w / 2 - 170, -h / 2 + 18, 320, 24, 14, Ui.Dim, Text.L("mapTip"), TextAlignmentOptions.Right);
+            m.bodyName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.otherName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.shipName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Lime, "")); m.destName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Bright, ""));
             return m;
         }
         void OnDestroy() { Clear(); if (cam != null) { cam.targetTexture = null; Destroy(cam.gameObject); } if (tex != null) { tex.Release(); Destroy(tex); } }
@@ -77,16 +90,47 @@ namespace LabRelay
 
         static float Inv { get { return ScaledSpace.InverseScaleFactor; } }
         // Posição em escala, contada do centro do planeta da nave
-        Vector3 At(Vector3d world) { return (Vector3)((world - body.position) * Inv); }
+        Vector3 At(Vector3d world) { return (Vector3)(Rel(world) * Inv); }
+
+        // De um planeta a outro tudo viraria um ponto. Aí cada planeta cresce junto com os satélites dele, em volta do próprio centro,
+        // e a distância entre os planetas continua a real. "grow" = quanto cresce, "edge" = até onde vai o sistema desenhado.
+        double grow = 1, edge; CelestialBody here, there; Vector3d home;
+        Vector3d Map(Vector3d w)
+        {
+            if (grow == 1) return w;
+            for (int n = 0; n < 2; n++)
+            {
+                var r = n == 0 ? here : there; if (r == Planetarium.fetch.Sun) continue;
+                var o = w - r.position; double far = o.magnitude; if (far < r.sphereOfInfluence) return r.position + o * (grow * Math.Min(1, edge / Math.Max(1, far)));
+            }
+            return w;
+        }
+        Vector3d Rel(Vector3d w) { return Map(w) - home; } // contado do planeta da nave
+        double Rad(CelestialBody b) { if (grow == 1) return b.Radius; var r = Root(b); return (r == here || r == there) && r != Planetarium.fetch.Sun ? b.Radius * grow : b.Radius; }
+        void Zoom()
+        {
+            grow = 1; home = body.position; here = Root(body); if (dest == null) return;
+            there = Root(dest.mainBody); if (here == there) return;
+            edge = 0; foreach (var r in new[] { here, there }) if (r != Planetarium.fetch.Sun)
+            {
+                edge = Math.Max(edge, r.Radius * 4);
+                foreach (var v in relays) if (v != null) { double far = (v.GetWorldPos3D() - r.position).magnitude; if (far < r.Radius * 12) edge = Math.Max(edge, far); }
+                if (route != null) foreach (var p in route.All.SelectMany(x => x.stops)) { double far = (p.Position - r.position).magnitude; if (far < r.sphereOfInfluence) edge = Math.Max(edge, far); }
+            }
+            if (edge > 0) grow = Math.Max(1, (vessel.GetWorldPos3D() - dest.GetWorldPos3D()).magnitude * 0.2 / edge);
+            home = Map(body.position);
+        }
 
         public void Show(Vessel v, bool followShip)
         {
             if (v == vessel && followShip == follow && (v == null || v.mainBody == body)) return;
-            vessel = v; follow = followShip; body = v == null ? null : v.mainBody; dirty = true; dest = null; route = null; fitted = null; gliding = false; focus = wantOffset = Vector3.zero;
+            vessel = v; follow = followShip; body = v == null ? null : v.mainBody; dirty = true; dest = null; route = null; fitted = null; grow = 1; if (body != null) { home = body.position; here = there = Root(body); } gliding = false; focus = wantOffset = Vector3.zero;
             foreach (var t in moonNames) Destroy(t.gameObject);
             moonNames.Clear(); Clear();
             if (body == null || body.scaledBody == null) return;
-            globes.Add(new Globe(body)); solid.Add(body); foreach (var m in body.orbitingBodies) if (m.scaledBody != null) globes.Add(new Globe(m));
+            globes.Add(new Globe(body)); solid.Add(body); near.Clear(); near.AddRange(body.orbitingBodies); parent = follow && body.referenceBody != null && body.referenceBody != body && body.referenceBody != Planetarium.fetch.Sun ? body.referenceBody : null;
+            if (parent != null) { near.Add(parent); near.AddRange(parent.orbitingBodies.Where(m => m != body)); solid.Add(parent); }
+            foreach (var m in near) if (m.scaledBody != null) globes.Add(new Globe(m));
             float r = (float)body.Radius * Inv;
             double far = v.LandedOrSplashed || v.orbit.eccentricity >= 1 ? body.Radius * 1.2 : v.orbit.ApR;
             minDist = r * (follow ? 0.5f : 1.3f); maxDist = Math.Max(r * 60, (float)Math.Min(body.sphereOfInfluence, 1e12) * Inv * 3);
@@ -94,7 +138,7 @@ namespace LabRelay
             // começa olhando o lado iluminado, um pouco de lado
             var star = Planetarium.fetch.Sun; var sun = star == body ? Vector3.forward : (Vector3)(star.position - body.position).normalized;
             yaw = Mathf.Atan2(sun.x, sun.z) * Mathf.Rad2Deg + 35; shipUT = Planetarium.GetUniversalTime(); spin.Clear(); moonUT.Clear();
-            foreach (var m in body.orbitingBodies) moonNames.Add(Ui.Txt(rt, 0, 0, 160, 22, 14, Ui.Dim, m.displayName.LocalizeRemoveGender()));
+            foreach (var m in near) moonNames.Add(Ui.Txt(rt, 0, 0, 160, 22, 14, Ui.Dim, m.displayName.LocalizeRemoveGender()));
             bodyName.text = body.displayName.LocalizeRemoveGender(); shipName.text = v.GetDisplayName();
         }
         // Destino e caminho do sinal; ao trocar de destino a câmera desliza até enquadrar as duas naves
@@ -102,28 +146,32 @@ namespace LabRelay
         {
             route = r; if (body == null || body.scaledBody == null) return;
             if (to != null) Solid(to.mainBody);
-            if (r != null) foreach (var p in r.stops) if (p.vessel != null) Solid(p.vessel.mainBody); else Solid(Planetarium.fetch.Home);
-            string path = to == null ? "" : to.id + (r == null ? "" : string.Join(">", r.stops.Select(p => p.Name).ToArray()));
+            if (r != null) foreach (var p in r.All.SelectMany(x => x.stops)) if (p.vessel != null) Solid(p.vessel.mainBody); else Solid(Planetarium.fetch.Home);
+            string path = to == null ? "sem " + relays.Count : to.id + (r == null ? "" : string.Join(">", r.All.SelectMany(x => x.stops).Select(p => p.Name).ToArray()));
             if (to != dest) { dest = to; touched = false; destName.text = to == null ? "" : to.GetDisplayName(); }
             if (path == fitted) return;
-            fitted = path; if (to != null && !touched) Fit();
+            fitted = path; Zoom(); dirty = true; if (follow && !touched) Fit();
         }
         // Câmera de lado para a linha entre as duas naves, no meio delas, longe o bastante para caber o caminho inteiro
         void Fit()
         {
-            Vector3 a = At(vessel.GetWorldPos3D()), b = At(dest.GetWorldPos3D()), mid = (a + b) / 2, line = b - a, c = mid; float radius = (float)body.Radius * Inv, size = line.magnitude;
+            Vector3 a = At(vessel.GetWorldPos3D()), b = dest != null ? At(dest.GetWorldPos3D()) : parent != null ? At(parent.position) : Vector3.zero, mid = dest != null ? (a + b) / 2 : a, line = b - a, c = (a + b) / 2;
+            var other = dest != null ? dest.mainBody : parent ?? body; if (dest == null && other == body && relays.Count == 0) line = Vector3.zero;
+            float radius = (float)Rad(body) * Inv, size = line.magnitude;
             wantPitch = 38; wantYaw = yaw; line.y = 0;
-            if (line.magnitude > size * 0.1f) { var side = Vector3.Cross(line, Vector3.up); if (Vector3.Dot(side, mid) < 0) side = -side; wantYaw = Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg; }
+            if (line.magnitude > size * 0.1f) { var side = Vector3.Cross(line, Vector3.up); if (Vector3.Dot(side, (a + b) / 2) < 0) side = -side; wantYaw = Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg; }
             var look = Quaternion.Euler(wantPitch, wantYaw + 180, 0); var back = Quaternion.Inverse(look); var must = new List<Vector3> { a, b };
-            if (route != null) for (int n = 0; n < route.stops.Count; n++)
+            if (route != null) foreach (var path in route.All) for (int n = 0; n < path.stops.Count; n++)
             {
-                var p = At(route.stops[n].Position); must.Add(p); if (n == 0) continue;
-                var q = At(route.stops[n - 1].Position); must.Add((p + q) / 2 + look * Vector3.up * (p - q).magnitude * 0.25f); // topo do arco
+                var p = At(path.stops[n].Position); must.Add(p); if (n == 0) continue;
+                var q = At(path.stops[n - 1].Position); must.Add((p + q) / 2 + look * Vector3.up * (p - q).magnitude * 0.25f); // topo do arco
             }
+            // a rede de satélites em volta das duas pontas também entra na imagem
+            foreach (var v in relays) if (v != null && (v.mainBody == body || v.mainBody == other) && v.orbit != null && v.orbit.radius < v.mainBody.Radius * 12) must.Add(At(v.GetWorldPos3D()));
             // o planeta de cada ponta também aparece inteiro, menos quando as duas naves estão bem perto uma da outra
-            foreach (var w in new[] { body, dest.mainBody })
+            foreach (var w in new[] { body, other })
             {
-                float big = (float)w.Radius * Inv; if (size < big * 0.5f) continue;
+                float big = (float)Rad(w) * Inv; if (size < big * 0.5f) continue;
                 foreach (var d in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right }) must.Add(At(w.position) + look * d * big);
             }
             float wide = Tan * cam.aspect * 0.8f, high = Tan * 0.74f;
@@ -142,7 +190,7 @@ namespace LabRelay
             if (b == null || b.scaledBody == null || solid.Contains(b)) return;
             solid.Add(b); if (!globes.Exists(g => g.body == b)) globes.Add(new Globe(b)); dirty = true;
         }
-        public void Flow(bool moving, bool active) { flowing = moving; if (active && !sending) flow = 0; sending = active; }
+        public void Flow(bool moving, bool active) { flowing = moving; if (active && !sending) for (int n = 0; n < 3; n++) { flows[n] = -n * 0.22f; befores[n] = -1; } sending = active; }
         public void OnDrag(PointerEventData e) { gliding = false; touched = true; yaw += e.delta.x * 0.3f; pitch = Mathf.Clamp(pitch - e.delta.y * 0.3f, -88, 88); dirty = true; }
         public void OnScroll(PointerEventData e) { gliding = false; touched = true; dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, e.scrollDelta.y), minDist, maxDist); dirty = true; }
 
@@ -156,114 +204,212 @@ namespace LabRelay
             if (Mathf.Abs(dist - wantDist) < wantDist * 0.002f && Mathf.Abs(Mathf.DeltaAngle(yaw, wantYaw)) < 0.1f) gliding = false;
         }
 
+        bool Inside(Vector3 eye) { foreach (var s in solid) if ((eye - (Vector3)(Where(s) * Inv)).magnitude < Rad(s) * Inv * 1.15f) return true; return false; }
+
+        Quaternion shotLook; Vector3 shotEye;
         void LateUpdate()
         {
             lines.Clear(); foreach (var t in stopNames) t.enabled = false;
-            destName.enabled = false;
+            if (dest == null) destName.enabled = false; otherName.enabled = false;
             if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; lines.SetVerticesDirty(); return; }
-            Glide();
+            home = Map(body.position); Glide(); bool chosen = follow && !choosing && route != null && dest != null; float faint = chosen ? 0.4f : 1; // rota escolhida: só o arco em destaque
             var center = body.scaledBody.transform.position;
-            var look = Quaternion.Euler(pitch, yaw + 180, 0); cam.transform.rotation = look; cam.transform.position = center + focus - look * Vector3.forward * dist;
+            var look = Quaternion.Euler(pitch, yaw + 180, 0); cam.transform.rotation = look; var ahead = look * Vector3.forward; float away = dist;
+            for (int k = 0; k < 80 && Inside(focus - ahead * away); k++) away *= 1.06f;
+            cam.transform.position = center + focus - ahead * away;
             cam.nearClipPlane = Mathf.Max(0.02f, dist * 0.005f); cam.farClipPlane = dist * 60 + 50000;
             double now = Planetarium.GetUniversalTime(); bool moving = false;
+            hurry = Mathf.Clamp(Mathf.Pow(2, Mathf.Log10(Mathf.Max(1, TimeWarp.CurrentRate)) - 3), 1, 4); // 1000x: normal, 10 mil: o dobro, 100 mil: o quádruplo
             foreach (var g in globes)
             {
                 double u; var o = g.body;
                 if (!spin.TryGetValue(o, out u)) u = now;
-                spin[o] = u = o.inverseRotation || !o.rotates ? now : Chase(u, now, Math.Abs(o.rotationPeriod), 6);
-                g.Spin(u == now, 60 * Time.unscaledDeltaTime); moving |= u != now;
+                spin[o] = u = o.inverseRotation || !o.rotates ? now : Chase(u, now, Math.Abs(o.rotationPeriod), 6 / hurry);
+                g.Spin(u == now, 60 * hurry * Time.unscaledDeltaTime); moving |= u != now;
                 if (o.referenceBody != body || o == body || follow) continue;
                 if (!moonUT.TryGetValue(o, out u)) u = now;
-                moonUT[o] = Chase(u, now, o.orbit.period, 4);
+                moonUT[o] = Chase(u, now, o.orbit.period, 4 / hurry);
             }
-            if (dirty || moving || TimeWarp.CurrentRateIndex > 0 || Time.frameCount % 2 == 0) { Photo(center); dirty = false; }
+            if (cam.transform.rotation != shotLook || (cam.transform.position - center - shotEye).sqrMagnitude > dist * dist * 1e-8f) { dirty = true; shotLook = cam.transform.rotation; shotEye = cam.transform.position - center; } // a foto acompanha a câmera em todo quadro
+            Prepare(center);
+            if (dirty || moving || TimeWarp.CurrentRateIndex > 0 || Time.frameCount % 12 == 0) { Photo(center); dirty = false; }
 
-            for (int n = 0; n < body.orbitingBodies.Count && n < moonNames.Count; n++)
+            for (int n = 0; n < near.Count && n < moonNames.Count; n++)
             {
-                var m = body.orbitingBodies[n]; Trace(m.orbit, new Color(0.6f, 0.62f, 0.7f, 0.55f), 1.5f);
-                Vector2 p; bool seen = Visible(Where(m), out p); moonNames[n].enabled = seen; if (!seen) continue;
-                lines.Dot(p, 3, Ui.Dim); moonNames[n].rectTransform.anchoredPosition = p + new Vector2(0, 16);
+                var m = near[n]; Trace(m == parent ? body.orbit : m.orbit, new Color(0.6f, 0.62f, 0.7f, 0.55f * faint), 1.5f);
+                Vector2 p; bool behind; if (!Project(Where(m), out p, out behind)) { moonNames[n].enabled = false; continue; }
+                Fade(moonNames[n], Ui.Dim, behind ? 0 : 1); if (!behind && m != parent) lines.Dot(p, 3, Ui.Dim);
+                if (m == parent && Project(Where(m) - new Vector3d(0, Rad(m) * 1.2, 0), out p, out behind)) p -= new Vector2(0, 28);
+                moonNames[n].rectTransform.anchoredPosition = p + new Vector2(0, 16);
             }
             if (dest != null)
             {
-                if (dest.mainBody == body.referenceBody && body.orbit != null) Trace(body.orbit, new Color(0.6f, 0.62f, 0.7f, 0.55f), 1.5f);
-                if (!dest.LandedOrSplashed) Trace(dest.orbit, new Color(0.92f, 0.93f, 0.95f, 0.5f), 1.5f);
+                var a = Root(body); var b2 = Root(dest.mainBody);
+                if (a != b2) { var o = new Color(0.6f, 0.62f, 0.7f, 0.5f * faint); if (a.orbit != null) Trace(a.orbit, o, 1.5f); if (b2.orbit != null) Trace(b2.orbit, o, 1.5f); } // outro planeta: as órbitas em volta do Sol
+                if (!dest.LandedOrSplashed) Trace(dest.orbit, new Color(0.92f, 0.93f, 0.95f, 0.5f * faint), 1.5f);
+                var w = dest.mainBody; Vector2 q; if (w != body && !near.Contains(w) && Visible(Where(w) - new Vector3d(0, Rad(w) * 1.12, 0), out q)) { otherName.enabled = true; otherName.text = w.displayName.LocalizeRemoveGender(); otherName.rectTransform.anchoredPosition = q - new Vector2(0, 12); }
             }
-            if (!vessel.LandedOrSplashed) { var c = Ui.Lime; if (follow) c.a = 0.4f; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
-            if (route != null && dest != null) Path();
-            Vector2 s; bool ok = Visible(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() - body.position : vessel.orbit.getPositionAtUT(ShownTime()) - body.position, out s);
-            Mark(shipName, ok, s, Ui.Lime);
-            // o destino aparece apagado quando está atrás de um planeta
-            if (dest != null) { bool behind; ok = Project(dest.GetWorldPos3D() - body.position, out s, out behind); var c = Ui.Bright; if (behind) c.a = 0.55f; Mark(destName, ok, s, c); destName.color = c; }
-            Vector2 b; bodyName.enabled = Visible(new Vector3d(0, -body.Radius * 1.12, 0), out b); bodyName.rectTransform.anchoredPosition = b - new Vector2(0, 12);
+            if (!vessel.LandedOrSplashed) { var c = Ui.Lime; if (follow) c.a = 0.5f * faint; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
+            names = 0; if (route != null && dest != null) { int lane = 0; foreach (var r in route.All) Path(r, lane++); }
+            Satellites();
+            Mark(shipName, Rel(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() : vessel.orbit.getPositionAtUT(ShownTime())), Ui.Lime);
+            if (dest != null)
+            {
+                Mark(destName, Rel(dest.GetWorldPos3D()), Ui.Bright);
+                // dois nomes no mesmo lugar: o do destino vai para baixo do ponto
+                var gap = destName.rectTransform.anchoredPosition - shipName.rectTransform.anchoredPosition;
+                if (Mathf.Abs(gap.y) < 26 && Mathf.Abs(gap.x) < (destName.preferredWidth + shipName.preferredWidth) / 2) destName.rectTransform.anchoredPosition -= new Vector2(0, 44);
+            }
+            Vector2 b; bodyName.enabled = Visible(new Vector3d(0, -Rad(body) * 1.12, 0), out b); bodyName.rectTransform.anchoredPosition = b - new Vector2(0, 12);
             lines.SetVerticesDirty();
         }
-        void Mark(TextMeshProUGUI name, bool on, Vector2 p, Color c)
+        // Atrás de um planeta o ponto some e o nome esmaece
+        void Mark(TextMeshProUGUI name, Vector3d at, Color c)
         {
-            name.enabled = on; if (!on) return;
-            lines.Dot(p, 6, Color.black); lines.Dot(p, 4.5f, c); name.rectTransform.anchoredPosition = p + new Vector2(0, 20);
+            Vector2 p; bool behind; if (!Project(at, out p, out behind)) { name.enabled = false; return; }
+            Fade(name, c, behind ? 0.35f : 1); if (!behind) { lines.Dot(p, 6, Color.black); lines.Dot(p, 4.5f, c); }
+            name.rectTransform.anchoredPosition = p + new Vector2(0, 22);
+        }
+
+        // Os outros satélites de retransmissão, para ver a rede inteira
+        public List<Vessel> relays = new List<Vessel>(); public List<CommNet.CommNode> net = new List<CommNet.CommNode>(); readonly List<TextMeshProUGUI> relayNames = new List<TextMeshProUGUI>();
+        void Satellites()
+        {
+            int used = 0; if (follow && (choosing || route == null || dest == null)) for (int n = 0; n + 1 < net.Count; n += 2) Straight(Rel(net[n].precisePosition), Rel(net[n + 1].precisePosition), new Color(0.62f, 0.66f, 0.78f, 0.3f), 1.5f);
+            if (follow) foreach (var v in relays)
+            {
+                if (v == null || v == vessel || v == dest || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
+                Vector2 p; if (used >= 24 || !Visible(Rel(v.GetWorldPos3D()), out p)) continue;
+                if (relayNames.Count == used) relayNames.Add(Ui.Txt(rt, 0, 0, 260, 20, 14, Ui.Dim, ""));
+                var t = relayNames[used++]; t.enabled = true; t.text = v.GetDisplayName(); t.rectTransform.anchoredPosition = p - new Vector2(0, 16);
+                lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim);
+            }
+            for (int n = used; n < relayNames.Count; n++) relayNames[n].enabled = false;
+        }
+
+        void Straight(Vector3d a, Vector3d b, Color c, float w) { shape = Shape.Line; from = a; way = b - a; Stroke(24, c, w); }
+
+        // A curva que está sendo desenhada: reta, arco do sinal ou órbita. "t" vai de 0 a 1.
+        enum Shape { Line, Arc, Orbit }
+        Shape shape; Vector3d from, way, rise; Orbit path; double start, end; bool closed;
+        Vector3d Point(double t) { return shape == Shape.Line ? from + way * t : shape == Shape.Arc ? Bow(from, way, rise, t) : Spot(path, closed, start, end, t); }
+        // Entre t0 e t1 a curva some atrás de um planeta (ou da câmera), ou reaparece: acha o último ponto visível, que é a borda exata
+        Vector2 Edge(double t0, double t1, bool was, Vector2 seen)
+        {
+            for (int k = 0; k < 10; k++) { double m = (t0 + t1) / 2; Vector2 q; bool h; Project(Point(m), out q, out h); if (!h) seen = q; if (h == was) t0 = m; else t1 = m; }
+            return seen;
+        }
+        void Stroke(int parts, Color c, float w)
+        {
+            Vector2 last = Vector2.zero; bool was = true;
+            for (int n = 0; n <= parts; n++)
+            {
+                double t = n / (double)parts; Vector2 p; bool hidden; Project(Point(t), out p, out hidden);
+                if (n > 0 && !(hidden && was))
+                {
+                    if (hidden != was) { var q = Edge((n - 1) / (double)parts, t, was, was ? p : last); if (was) last = q; else p = q; }
+                    lines.Line(last, p, c, w);
+                }
+                last = p; was = hidden;
+            }
+        }
+        // Nomes acendem e apagam aos poucos, em vez de piscar
+        static void Fade(TextMeshProUGUI t, Color c, float to)
+        {
+            c.a = Mathf.MoveTowards(t.enabled ? t.color.a : 0, to, Time.unscaledDeltaTime * 4); t.color = c; t.enabled = c.a > 0.01f;
         }
 
         // Cada trecho do sinal é um pulo em arco. Prévia: pontilhado. Enviando: linha cheia com um cometa que vai da nave ao destino.
-        readonly List<Vector2> pts = new List<Vector2>(); readonly List<float> run = new List<float>(); readonly List<bool> dim = new List<bool>();
-        void Path()
+        readonly List<Vector2> pts = new List<Vector2>(); readonly List<float> run = new List<float>(); readonly List<bool> dim = new List<bool>(); readonly List<float> touch = new List<float>(), par = new List<float>(); // "par" = quanto do caminho já passou, de 0 a 1: não muda quando a câmera gira
+        readonly float[] flows = new float[3], befores = { -1, -1, -1 }; int names; // um cometa por caminho
+        public bool choosing; // com a lista de destinos aberta, a rede inteira aparece
+        void Add(Vector2 p, double share, bool hidden)
         {
-            pts.Clear(); run.Clear(); dim.Clear(); float len = 0; const int N = 48; var up = (Vector3d)cam.transform.up;
-            for (int h = 0; h + 1 < route.stops.Count; h++)
+            run.Add(pts.Count == 0 ? 0 : run[run.Count - 1] + (hidden ? 0 : (p - pts[pts.Count - 1]).magnitude)); pts.Add(p); dim.Add(hidden); par.Add((float)share);
+        }
+        double Leap(Route r, int h) { return (Rel(r.stops[h + 1].Position) - Rel(r.stops[h].Position)).magnitude; }
+        void Path(Route route, int lane)
+        {
+            pts.Clear(); run.Clear(); dim.Clear(); par.Clear(); touch.Clear(); touch.Add(0); const int N = 48; var up = new Vector3d(0, 1, 0); // o arco sobe sempre para o norte: a forma não muda com a câmera, e de cima ele é uma reta
+            // tempo de cada trecho: pela distância, com um mínimo para os curtos
+            double longest = 0, all = 0, done = 0; for (int h = 0; h < route.Jumps; h++) longest = Math.Max(longest, Leap(route, h));
+            for (int h = 0; h < route.Jumps; h++) all += Math.Max(Leap(route, h), longest * 0.3);
+            if (all <= 0) return;
+            for (int h = 0; h < route.Jumps; h++)
             {
                 if (route.stops[h].vessel == null && route.stops[h].node == null) return;
-                Vector3d a = route.stops[h].Position - body.position, b = route.stops[h + 1].Position - body.position, d = b - a, mid = (a + b) / 2;
-                var bend = up + mid.normalized * 0.6; double dd = d.sqrMagnitude; if (dd < 1) continue;
-                bend -= d * (Vector3d.Dot(bend, d) / dd); bend = bend.normalized * Math.Sqrt(dd) * 0.22;
+                Vector3d a = Rel(route.stops[h].Position), b = Rel(route.stops[h + 1].Position), d = b - a, mid = (a + b) / 2;
+                double share = Math.Max(Leap(route, h), longest * 0.3) / all; var bend = up; double dd = d.sqrMagnitude; if (dd < 1) { done += share; touch.Add((float)done); continue; }
+                bend -= d * (Vector3d.Dot(bend, d) / dd); if (bend.magnitude < 0.05) bend = new Vector3d(1, 0, 0) - d * (d.x / dd); bend = bend.normalized * Math.Sqrt(dd) * 0.22;
+                // perto do chão a reta corta o planeta: levanta o arco para passar por cima dele
+                for (int s = 0; s < spots.Count; s++) { var o = mid - spots[s]; double high = o.magnitude; if (high > 1 && high < radii[s] * 1.2) bend = o / high * Math.Max(Math.Sqrt(dd) * 0.1, radii[s] * 1.25 - high); }
+                shape = Shape.Arc; from = a; way = d; rise = bend; bool was = true;
                 for (int n = h == 0 ? 0 : 1; n <= N; n++)
                 {
-                    double t = n / (double)N; Vector2 p; bool hidden; if (!Project(a + d * t + bend * (4 * t * (1 - t)), out p, out hidden)) return;
-                    if (pts.Count > 0) len += (p - pts[pts.Count - 1]).magnitude;
-                    pts.Add(p); run.Add(len); dim.Add(hidden);
+                    double t = n / (double)N; Vector2 p; bool hidden; Project(Point(t), out p, out hidden); var last = pts.Count > 0 ? pts[pts.Count - 1] : p;
+                    if (hidden) p = was ? last : Edge((n - 1) / (double)N, t, false, last); // o pedaço escondido não anda na tela
+                    else if (was && n > 0) Add(Edge((n - 1) / (double)N, t, true, p), done + share * t, true);
+                    Add(p, done + share * t, hidden && was); was = hidden;
                 }
-                if (h > 0) Label(h, route.stops[h]);
+                if (h > 0) Label(++names, route.stops[h]);
+                done += share; touch.Add((float)done);
             }
-            if (pts.Count < 2 || len < 1) return;
-            if (!sending) Dashes(len); else Comet(len);
+            float len = pts.Count < 2 ? 0 : run[run.Count - 1]; if (len < 1) return;
+            if (!sending) Dashes(len); else
+            {
+                double way = 0; for (int h = 0; h < route.Jumps; h++) way += (route.stops[h + 1].Position - route.stops[h].Position).magnitude;
+                Comet(lane, 1.8f + 0.7f * Mathf.Log10(1 + (float)(way / 1e6)));
+            }
+        }
+        Vector3d Bow(Vector3d a, Vector3d d, Vector3d bend, double t)
+        {
+            var p = a + d * t + bend * (4 * t * (1 - t)); if (t <= 0 || t >= 1) return p;
+            // o arco nunca entra no chão: passa rente por cima
+            for (int s = 0; s < spots.Count; s++) { var o = p - spots[s]; double high = o.magnitude, least = radii[s] * 1.03; if (high < least && high > 1) p = spots[s] + o * (least / high); }
+            return p;
         }
         void Label(int n, Stop p)
         {
             while (stopNames.Count < n) stopNames.Add(Ui.Txt(rt, 0, 0, 320, 22, 16, Ui.Bright, ""));
-            Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(p.Position - body.position, out at); if (!t.enabled) return;
+            Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at); if (!t.enabled) return;
             lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
         }
+        bool Outside(Vector2 a, Vector2 b) { var h = size / 2; return (a.x < -h.x && b.x < -h.x) || (a.x > h.x && b.x > h.x) || (a.y < -h.y && b.y < -h.y) || (a.y > h.y && b.y > h.y); }
         void Dashes(float len)
         {
             const float step = 16, dash = 9;
             for (int n = 1; n < pts.Count; n++)
-                for (float x = Mathf.Floor(run[n - 1] / step) * step; x < run[n]; x += step)
+                if (!dim[n] && !Outside(pts[n - 1], pts[n])) for (float x = Mathf.Floor(Mathf.Max(run[n - 1], run[n] - 6000) / step) * step; x < run[n]; x += step)
                 {
                     float a = Mathf.Max(x, run[n - 1]), b = Mathf.Min(x + dash, run[n]); if (b <= a) continue;
-                    float w = run[n] - run[n - 1]; var c = Ui.Orange; c.a = dim[n] ? 0.35f : 1;
+                    float w = run[n] - run[n - 1]; var c = Ui.Orange;
                     lines.Line(Vector2.Lerp(pts[n - 1], pts[n], (a - run[n - 1]) / w), Vector2.Lerp(pts[n - 1], pts[n], (b - run[n - 1]) / w), c, 3);
                 }
         }
-        void Comet(float len)
+        // O tempo da volta vem da distância real, suavizada: perto 2 s, Mun 2,6 s, Duna 5 s. A câmera não muda nada.
+        void Comet(int lane, float lap)
         {
-            float tail = Mathf.Clamp(len * 0.38f, 40, 300), speed = Mathf.Max(260, len / 2.6f);
-            if (flowing) flow += speed * Time.unscaledDeltaTime;
-            float head = flow % (len + tail); var tip = new Color(1, 0.9f, 0.68f);
-            for (int n = 1; n < pts.Count; n++) { var c = Ui.Orange; c.a = dim[n] ? 0.25f : 0.6f; lines.Line(pts[n - 1], pts[n], c, 2.5f); }
-            if (!flowing) return;
+            const float tail = 0.32f;
+            if (flowing) flows[lane] += Time.unscaledDeltaTime / lap;
+            for (int n = 1; n < pts.Count; n++) { if (dim[n]) continue; var c = Ui.Orange; c.a = 0.6f; lines.Line(pts[n - 1], pts[n], c, 2.5f); }
+            if (!flowing || flows[lane] < 0) return;
+            float head = flows[lane] % (1 + tail), before = befores[lane]; if (head < before) before = -1;
+            for (int n = 0; n < touch.Count; n++) if (touch[n] > before && touch[n] <= head) Sound.Play(n == 0 ? Tone.Send : n == touch.Count - 1 ? Tone.Arrive : Tone.Hop, lane == 0 ? 1 : 0.5f);
+            befores[lane] = head; var tip = new Color(1, 0.9f, 0.68f);
             // a cauda clareia e engrossa até a cabeça, em pedaços pequenos para o gradiente ficar liso
             const int parts = 70;
             for (int n = 0; n < parts; n++)
             {
-                float x0 = head - tail + tail * n / parts, x1 = head - tail + tail * (n + 1) / parts, k = (n + 1f) / parts; if (x1 <= 0 || x0 >= len) continue;
+                float x0 = head - tail + tail * n / parts, x1 = head - tail + tail * (n + 1) / parts, k = (n + 1f) / parts; if (x1 <= 0 || x0 >= 1 || dim[Leg((x0 + x1) / 2)]) continue;
                 var c = Color.Lerp(Ui.Orange, tip, k * k); c.a = k * k; lines.Line(Along(x0), Along(x1), c, 2.5f + 5 * k * k);
             }
-            if (head > len) return;
+            if (head > 1 || dim[Leg(head)]) return;
             var p = Along(head); var halo = Ui.Orange; halo.a = 0.75f; lines.Glow(p, 26, halo); lines.Dot(p, 5.5f, tip); lines.Dot(p, 3, Color.white);
         }
+        int Leg(float x) { int n = par.BinarySearch(x); if (n < 0) n = ~n; return Mathf.Clamp(n, 1, par.Count - 1); }
         Vector2 Along(float x)
         {
-            x = Mathf.Clamp(x, 0, run[run.Count - 1]); int n = run.BinarySearch(x); if (n < 0) n = ~n; n = Mathf.Clamp(n, 1, run.Count - 1);
-            float w = run[n] - run[n - 1]; return w <= 0 ? pts[n] : Vector2.Lerp(pts[n - 1], pts[n], (x - run[n - 1]) / w);
+            x = Mathf.Clamp01(x); int n = Leg(x); float w = par[n] - par[n - 1]; return w <= 0 ? pts[n] : Vector2.Lerp(pts[n - 1], pts[n], (x - par[n - 1]) / w);
         }
 
         // No warp alto as coisas dariam várias voltas por quadro e pareceriam pular. Aqui uma volta leva pelo menos "turn" segundos,
@@ -275,43 +421,44 @@ namespace LabRelay
             double left = (now - shown) % period; if (left < 0) left += period;
             return left <= step || left > period * 0.98 ? now : now - left + step;
         }
-        double ShownTime() { return shipUT = Chase(shipUT, Planetarium.GetUniversalTime(), vessel.orbit.eccentricity < 1 ? vessel.orbit.period : 0, 3); }
+        double ShownTime() { return shipUT = Chase(shipUT, Planetarium.GetUniversalTime(), vessel.orbit.eccentricity < 1 ? vessel.orbit.period : 0, 3 / hurry); }
         // Lugar de um astro no mapa, contado do planeta da nave
         Vector3d Where(CelestialBody b)
         {
-            double u; return b == body ? Vector3d.zero : (moonUT.TryGetValue(b, out u) ? b.orbit.getPositionAtUT(u) : b.position) - body.position;
+            double u; return b == body ? Vector3d.zero : Rel(moonUT.TryGetValue(b, out u) ? b.orbit.getPositionAtUT(u) : b.position);
+        }
+        // Contas da câmera feitas uma vez por quadro; cada ponto das linhas só usa o resultado
+        Matrix4x4 view; Vector3 eye; Vector2 size; double inv; readonly List<Vector4> balls = new List<Vector4>(); readonly List<Vector3d> spots = new List<Vector3d>(); readonly List<double> radii = new List<double>();
+        void Prepare(Vector3 center)
+        {
+            inv = Inv; size = rt.sizeDelta; eye = cam.transform.position - center; view = cam.projectionMatrix * cam.worldToCameraMatrix * Matrix4x4.Translate(center); balls.Clear(); spots.Clear(); radii.Clear();
+            foreach (var s in solid) { var at = Where(s); double r = Rad(s); var o = eye - (Vector3)(at * inv); balls.Add(new Vector4(o.x, o.y, o.z, (float)(r * inv) * 0.998f)); spots.Add(at); radii.Add(r); }
         }
         bool Visible(Vector3d rel, out Vector2 p) { bool hidden; return Project(rel, out p, out hidden) && !hidden; }
         bool Project(Vector3d rel, out Vector2 p, out bool hidden)
         {
-            Vector3 q = (Vector3)(rel * Inv), eye = cam.transform.position - body.scaledBody.transform.position;
-            var v = cam.WorldToViewportPoint(body.scaledBody.transform.position + q); p = new Vector2((v.x - 0.5f) * rt.sizeDelta.x, (v.y - 0.5f) * rt.sizeDelta.y);
+            float qx = (float)(rel.x * inv), qy = (float)(rel.y * inv), qz = (float)(rel.z * inv);
+            float w = view.m30 * qx + view.m31 * qy + view.m32 * qz + view.m33; hidden = false; if (w < dist * 0.004f) { p = Vector2.zero; hidden = true; return false; } // atrás da câmera
+            float k0 = 0.5f / w;
+            p = new Vector2((view.m00 * qx + view.m01 * qy + view.m02 * qz + view.m03) * k0 * size.x, (view.m10 * qx + view.m11 * qy + view.m12 * qz + view.m13) * k0 * size.y);
             // atrás de algum planeta?
-            hidden = false; var d = q - eye; float len = d.magnitude; d /= len;
-            foreach (var s in solid)
+            var d = new Vector3(qx - eye.x, qy - eye.y, qz - eye.z); float len = d.magnitude; d /= len;
+            for (int n = 0; n < balls.Count; n++)
             {
-                var o = s == body ? eye : eye - (Vector3)(Where(s) * Inv);
-                float r = (float)s.Radius * Inv * 0.995f, b = Vector3.Dot(o, d), c = o.sqrMagnitude - r * r, k = b * b - c, hit = k > 0 ? -b - Mathf.Sqrt(k) : -1;
-                if (hit > 0 && hit < len - r * 0.01f) hidden = true;
+                var o = balls[n]; float r = o.w, b = o.x * d.x + o.y * d.y + o.z * d.z, c = o.x * o.x + o.y * o.y + o.z * o.z - r * r, k = b * b - c, hit = k > 0 ? -b - Mathf.Sqrt(k) : -1;
+                if (hit > 0 && hit < len - r * 0.01f) { hidden = true; break; }
             }
-            return v.z > 0;
+            return true;
         }
         void Trace(Orbit o, Color c, float w)
         {
-            const int N = 160; bool closed = o.eccentricity < 1; Vector2 last = Vector2.zero; bool had = false;
-            double now = Planetarium.GetUniversalTime(), end = Math.Min(o.EndUT, now + 86400 * 30);
-            for (int n = 0; n <= N; n++)
-            {
-                var rel = (closed ? o.getPositionFromEccAnomaly(2 * Math.PI * n / N) : o.getPositionAtUT(now + (end - now) * n / N)) - body.position;
-                Vector2 p; bool hidden, ok = Project(rel, out p, out hidden);
-                if (ok && had) { var k = c; if (hidden) k.a *= 0.18f; lines.Line(last, p, k, w); }
-                last = p; had = ok;
-            }
+            shape = Shape.Orbit; path = o; closed = o.eccentricity < 1; start = Planetarium.GetUniversalTime(); end = Math.Min(o.EndUT, start + 86400 * 30); Stroke(160, c, w);
         }
+        Vector3d Spot(Orbit o, bool closed, double now, double end, double t) { var w = closed ? o.getPositionFromEccAnomaly(2 * Math.PI * t) : o.getPositionAtUT(now + (end - now) * t); return o.referenceBody == Planetarium.fetch.Sun ? w - home : Rel(w); }
         // Planetas próprios do mapa, ligados só durante a foto, com a luz vindo de perto da câmera: o lado visível aparece inteiro
         void Photo(Vector3 center)
         {
-            foreach (var g in globes) { g.Paint(solid.Contains(g.body)); g.Place(center + (Vector3)(Where(g.body) * Inv)); g.Show(true); }
+            foreach (var g in globes) { g.Paint(solid.Contains(g.body)); g.Place(center + (Vector3)(Where(g.body) * Inv), (float)(Rad(g.body) / g.body.Radius)); g.Show(true); }
             var mode = RenderSettings.ambientMode; var ambient = RenderSettings.ambientLight;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.3f, 0.3f, 0.33f); lamp.enabled = true;
             try { cam.Render(); }

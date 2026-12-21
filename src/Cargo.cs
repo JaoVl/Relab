@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace LabRelay
+namespace Relab
 {
     // Um experimento guardado na nave
     class CargoItem
@@ -28,9 +28,15 @@ namespace LabRelay
     static class Storage
     {
         const string Box = "ModuleScienceContainer";
+        // Naves, estações, sondas e satélites; destroços, bandeiras, asteroides e kerbals a pé ficam de fora
+        public static bool Craft(Vessel v)
+        {
+            if (v == null || v.isEVA) return false;
+            var t = v.vesselType; return t == VesselType.Probe || t == VesselType.Relay || t == VesselType.Rover || t == VesselType.Lander || t == VesselType.Ship || t == VesselType.Plane || t == VesselType.Station || t == VesselType.Base;
+        }
         public static bool Has(Vessel v)
         {
-            if (v == null || v.isEVA || v.vesselType == VesselType.Debris || v.vesselType == VesselType.Flag || v.vesselType == VesselType.SpaceObject || v.vesselType == VesselType.DeployedSciencePart || v.vesselType == VesselType.DeployedScienceController) return false;
+            if (!Craft(v)) return false;
             if (v.loaded) return v.FindPartModulesImplementing<ModuleScienceContainer>().Any(m => m.dataIsStorable);
             return v.protoVessel != null && v.protoVessel.protoPartSnapshots.Any(p => { var m = Prefab(p); return m != null && m.dataIsStorable && p.FindModule(Box) != null; });
         }

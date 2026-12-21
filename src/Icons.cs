@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Desenhos em linha dos experimentos e dos planetas, feitos por código num quadro de 100 x 100 (y para cima).
     // L x y x y ... = linha; C x y r = círculo; A x y r de até = arco em graus; E x y rx ry giro = elipse
@@ -60,6 +60,7 @@ namespace LabRelay
                                                          : "L 18 38 38 38 38 18; L 62 18 62 38 82 38; L 82 62 62 62 62 82; L 38 82 38 62 18 62", 4);
         }
 
+        public static Texture2D Warning() { return Get("aviso", () => "L 50 86 8 16 92 16 50 86; L 50 62 50 40; C 50 29 2", 5); }
         public static Texture2D Cross() { return Get("x", () => "L 24 24 76 76; L 24 76 76 24", 7); }
         public static Texture2D Dish() { return Get("antena", () => "A 56 56 34 135 315; L 32 80 80 32; L 56 56 70 70; C 74 74 5; L 34 30 28 10; L 12 10 50 10", 3); }
         public static Texture2D Ship(bool lab)

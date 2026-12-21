@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Peças básicas e cores da tela
     static class Ui
@@ -12,7 +12,7 @@ namespace LabRelay
         // cinzas, botões e X tirados das imagens do ZTheme
         public static readonly Color Back = new Color32(26, 24, 30, 255), Card = new Color32(40, 38, 45, 255), Track = new Color32(63, 61, 68, 255), Over = new Color32(107, 106, 113, 255), Down = new Color32(33, 31, 38, 255), Edge = new Color32(39, 37, 43, 255),
                                      CloseBack = new Color32(66, 29, 30, 255), CloseOver = new Color32(104, 66, 68, 255), CloseDown = new Color32(48, 20, 21, 255), CloseMark = new Color32(226, 150, 152, 255),
-                                     Lime = new Color32(190, 255, 0, 255), Blue = new Color32(77, 166, 255, 255), Green = new Color32(82, 178, 87, 255), Orange = new Color32(255, 146, 36, 255), Red = new Color32(228, 84, 80, 255),
+                                     Lime = new Color32(190, 255, 0, 255), Blue = new Color32(77, 166, 255, 255), Green = new Color32(82, 178, 87, 255), Orange = new Color32(255, 146, 36, 255), Red = new Color32(228, 84, 80, 255), Yellow = new Color32(255, 204, 64, 255),
                                      Bright = new Color32(236, 238, 242, 255), Dim = new Color32(158, 157, 168, 255);
         static Sprite ring, frame, plate;
 
@@ -27,6 +27,9 @@ namespace LabRelay
         }
         public static Image Box(Transform p, float x, float y, float w, float h, Color c)
         { var i = Node("box", p, x, y, w, h, typeof(Image)).GetComponent<Image>(); i.color = c; return i; }
+        // A fonte pontilhada do menu do jogo, para títulos e nomes de nave
+        public static TMP_FontAsset menuFont;
+        public static TextMeshProUGUI Lcd(TextMeshProUGUI t) { if (menuFont != null) t.font = menuFont; return t; }
         public static TextMeshProUGUI Txt(Transform p, float x, float y, float w, float h, float size, Color c, string s, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             var t = Node("text", p, x, y, w, h, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();

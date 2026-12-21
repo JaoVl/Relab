@@ -3,12 +3,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Bateria da nave. Clicar troca entre porcentagem e unidades (vale para as duas abas e fica lembrado).
     class EnergyBar
     {
-        const string Key = "LabRelay.EnergiaUnidades";
+        const string Key = "Relab.EnergiaUnidades";
         readonly Image fill; readonly TextMeshProUGUI value; readonly float width; float next; double amount, max;
 
         public EnergyBar(Transform parent, float x, float y, float w)

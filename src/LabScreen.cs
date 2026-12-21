@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Arrastar pelo fundo da janela muda ela de lugar
     class WindowDrag : MonoBehaviour, IDragHandler
@@ -19,16 +19,16 @@ namespace LabRelay
     // A janela do mod, com as abas Lab e Relay
     class LabScreen : MonoBehaviour
     {
-        const string Lock = "LabRelayScreen", FullKey = "LabRelay.TelaCheia";
+        const string Lock = "RelabScreen", FullKey = "Relab.TelaCheia";
         static Vector2 place; static int tab; // onde o jogador deixou a janela, e em que aba
 
-        LabRelayAddon addon; LabPage lab; RelayPage relay; IPage[] pages;
+        RelabAddon addon; LabPage lab; RelayPage relay; IPage[] pages;
         readonly Button[] tabs = new Button[2]; readonly RawImage[] tabIcons = new RawImage[2]; readonly TextMeshProUGUI[] tabText = new TextMeshProUGUI[2];
         TextMeshProUGUI title, phase; Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; bool held, full; float next;
 
-        public static LabScreen Open(LabRelayAddon addon)
+        public static LabScreen Open(RelabAddon addon)
         {
-            var go = new GameObject("LabRelayScreen", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var go = new GameObject("RelabScreen", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var c = go.GetComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 30000;
             var s = go.GetComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var p = go.AddComponent<LabScreen>(); p.addon = addon; p.Build();
@@ -53,7 +53,7 @@ namespace LabRelay
             var back = Ui.Round(transform, place.x, place.y, 1920, 1060, Ui.Back, false); back.raycastTarget = true; win = back.rectTransform;
             drag = back.gameObject.AddComponent<WindowDrag>(); drag.moved = p => place = p;
             frame = Ui.Round(win, 0, 0, 1920, 1060, Ui.Track, true);
-            Ui.Txt(win, -820, 488, 200, 50, 34, Ui.Lime, "Lab Relay", TextAlignmentOptions.Left);
+            Ui.Lcd(Ui.Txt(win, -806, 488, 232, 70, 64, Ui.Lime, "Relab", TextAlignmentOptions.Left));
             const float right = Ui.RightX + Ui.RightW / 2;
             for (int n = 0; n < 2; n++)
             {
@@ -67,7 +67,7 @@ namespace LabRelay
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
-            title = Ui.Txt(win, Ui.RightX, 500, 860, 40, 28, Ui.Bright, ""); phase = Ui.Txt(win, Ui.RightX, 466, 860, 28, 19, Ui.Dim, "");
+            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 920, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 920, 30, 21, Ui.Dim, "");
             Tab(addon.Busy ? 0 : tab);
         }
         public void Tab(int n)

@@ -1,17 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CommNet;
 
-namespace LabRelay
+namespace Relab
 {
     // Um ponto do caminho do sinal: nave, satélite ou estação de Kerbin
     class Stop
     {
         public Vessel vessel; public CommNode node;
-        public string Name { get { return vessel != null ? vessel.GetDisplayName() : node.displayName; } }
+        public string Name { get { return vessel != null ? vessel.GetDisplayName() : KSP.Localization.Localizer.Format(node.displayName); } }
         public Vector3d Position { get { return vessel != null ? vessel.GetWorldPos3D() : node.precisePosition; } }
     }
-    class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, weakest = 1; public int Jumps { get { return stops.Count - 1; } }
+    class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, weakest = 1, first = 1, flow = double.MaxValue; public Stop slow; // "flow" = Mits/s que os satélites do meio aguentam; "slow" = o que aguenta menos
+        public int Jumps { get { return stops.Count - 1; } }
+        // Se o satélite do caminho principal não dá conta, parte dos pacotes vai por estes outros caminhos
+        public readonly List<Route> also = new List<Route>();
+        public double Flow { get { double f = flow; foreach (var r in also) f += Math.Min(r.flow, 1e9); return f; } }
+        public IEnumerable<Route> All { get { yield return this; foreach (var r in also) yield return r; } }
         // Prêmio por uma rede bem montada: até 1,5x quando todos os trechos são fortes. Vale o trecho mais fraco: 60% não ganha nada, 95% ganha tudo.
         public double Bonus { get { return 1 + 0.5 * Math.Max(0, Math.Min(1, (weakest - 0.6) / 0.35)); } }
     }
@@ -27,12 +33,25 @@ namespace LabRelay
 
         public static CommNode Node(Vessel v) { return v == null || v.Connection == null ? null : v.Connection.Comm; }
 
-        public Signals(Vessel v)
+        // O melhor caminho e, se os satélites dele forem o gargalo, mais um ou dois por satélites diferentes, até alcançar a antena de quem envia
+        public static Route Split(Vessel from, Vessel to, Route main, double rate)
+        {
+            if (main == null || main.also.Count > 0) return main;
+            var used = new HashSet<CommNode>();
+            for (var r = main; main.also.Count < 2 && main.Flow < rate * Pass(main.first); )
+            {
+                for (int n = 1; n < r.Jumps; n++) used.Add(r.stops[n].node);
+                r = new Signals(from, used).To(to); if (r == null || r.Jumps < 2 || r.signal < 0.05) break;
+                main.also.Add(r);
+            }
+            return main;
+        }
+        public Signals(Vessel v, HashSet<CommNode> skip = null)
         {
             source = v; start = Node(v);
             if (start == null || !CommNetScenario.CommNetEnabled || CommNetNetwork.Instance == null || CommNetNetwork.Instance.CommNet == null) return;
             foreach (var o in FlightGlobals.Vessels) { var n = Node(o); if (n != null) owners[n] = o; }
-            foreach (var l in CommNetNetwork.Instance.CommNet.Links) { Of(l.a).Add(l); Of(l.b).Add(l); }
+            foreach (var l in CommNetNetwork.Instance.CommNet.Links) { if (skip != null && (skip.Contains(l.a) || skip.Contains(l.b))) continue; Of(l.a).Add(l); Of(l.b).Add(l); }
             best[start] = new Reach { signal = 1 };
             while (true)
             {
@@ -46,6 +65,19 @@ namespace LabRelay
                     if (s > 0.0001 && (!best.TryGetValue(to, out old) || s > old.signal)) best[to] = new Reach { signal = s, from = u };
                 }
             }
+        }
+        public List<Vessel> Relays { get { var r = new List<Vessel>(); foreach (var p in owners) if (p.Key.antennaRelay.power > 0) r.Add(p.Value); return r; } }
+        // Todas as ligações da rede, aos pares, para desenhar o mapa inteiro. Entre as pontas, só as que têm um retransmissor.
+        public List<CommNode> Net(Vessel from, Vessel to)
+        {
+            var r = new List<CommNode>(); CommNode a = Node(from), b = Node(to);
+            foreach (var p in links) foreach (var l in p.Value)
+            {
+                if (l.a != p.Key || r.Count >= 160) continue;
+                bool ra = l.a.antennaRelay.power > 0 && owners.ContainsKey(l.a), rb = l.b.antennaRelay.power > 0 && owners.ContainsKey(l.b);
+                if ((ra && (rb || l.b == a || l.b == b)) || (rb && (l.a == a || l.a == b))) { r.Add(l.a); r.Add(l.b); }
+            }
+            return r;
         }
         List<CommLink> Of(CommNode n) { List<CommLink> r; if (!links.TryGetValue(n, out r)) links[n] = r = new List<CommLink>(); return r; }
 
@@ -74,7 +106,22 @@ namespace LabRelay
             r.stops.Add(new Stop { vessel = v, node = end });
             for (var n = last; n != null && n != start; n = best[n].from) { r.weakest = Math.Min(r.weakest, best[n].signal / best[best[n].from].signal); Vessel o; owners.TryGetValue(n, out o); r.stops.Insert(0, new Stop { vessel = o, node = n }); }
             r.stops.Insert(0, new Stop { vessel = source, node = start });
+            for (int n = 0; n < r.Jumps; n++)
+            {
+                var a = r.stops[n]; double leg = n + 1 < r.Jumps ? best[r.stops[n + 1].node].signal / best[a.node].signal : last == null ? r.signal : r.signal / best[a.node].signal;
+                if (n == 0) { r.first = leg; continue; }
+                double can = Relaying(a.vessel) * Pass(leg); if (can < r.flow) { r.flow = can; r.slow = a; }
+            }
             return r;
+        }
+        // Quanto passa por um trecho, conforme o sinal dele
+        public static double Pass(double signal) { return 0.1 + 0.9 * signal; }
+        // Pacotes por segundo × tamanho do pacote das antenas de retransmissão da nave. As antenas de Kerbin não têm limite.
+        static double Relaying(Vessel v)
+        {
+            if (v == null) return double.MaxValue;
+            IEnumerable<ModuleDataTransmitter> all = v.loaded ? v.FindPartModulesImplementing<ModuleDataTransmitter>() : v.protoVessel.protoPartSnapshots.Where(p => p.partInfo != null && p.partInfo.partPrefab != null).SelectMany(p => p.partInfo.partPrefab.FindModulesImplementing<ModuleDataTransmitter>());
+            return all.Where(t => t.antennaType == AntennaType.RELAY).Select(t => (double)t.DataRate).DefaultIfEmpty(1).Max();
         }
         // O jogo não liga duas naves sem retransmissor, nem lado a lado; aqui elas se falam direto se houver alcance e nada no meio
         double Direct(CommNode end)

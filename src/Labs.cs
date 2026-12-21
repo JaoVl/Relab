@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Leitura dos laboratórios: da nave carregada ou do registro de uma nave distante
     public static class Labs
@@ -110,7 +110,7 @@ namespace LabRelay
                     if (v.loaded) { foreach (var p in v.parts) { var i = Read(p); if (i != null) r.Add(i); } }
                     else if (v.protoVessel != null) { foreach (var p in v.protoVessel.protoPartSnapshots) { var i = Read(v, p); if (i != null) r.Add(i); } }
                 }
-                catch (Exception e) { Debug.LogError("[LabRelay] " + v.vesselName + ": " + e); }
+                catch (Exception e) { Debug.LogError("[Relab] " + v.vesselName + ": " + e); }
             }
             return r.OrderByDescending(x => x.vessel == FlightGlobals.ActiveVessel).ThenBy(x => x.vessel.vesselName).ToList();
         }

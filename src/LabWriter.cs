@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Tudo que altera um laboratório ou entrega ciência
     static class LabWriter

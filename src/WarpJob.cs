@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     // Um trabalho: acelera, enche, envia e repete até o alvo. Guarda também o andamento mostrado na tela.
     public class WarpJob
@@ -16,6 +16,7 @@ namespace LabRelay
         public uint LabId { get { return id; } }
         public bool Running = true;
         public int Round = 1;
+        public bool Failed { get { return !Running && Result != "ok" && Result != "parado" && Result != ""; } }
         public double Cap;
 
         readonly WarpBoost boost = new WarpBoost();

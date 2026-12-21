@@ -6,15 +6,25 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
-    [KSPAddon(KSPAddon.Startup.FlightAndKSC, false)] public class LabRelayFlightAndKSC : LabRelayAddon { }
-    [KSPAddon(KSPAddon.Startup.TrackingStation, false)] public class LabRelayTracking : LabRelayAddon { }
+    // A fonte do menu só existe enquanto o menu está aberto: guarda ela para a janela
+    [KSPAddon(KSPAddon.Startup.MainMenu, true)]
+    public class RelabFont : MonoBehaviour
+    {
+        void Start()
+        {
+            Ui.menuFont = Resources.FindObjectsOfTypeAll<TMPro.TMP_FontAsset>().FirstOrDefault(f => f.name == "JD-LCD_rounded SDF");
+            if (Ui.menuFont == null) Text.Log("fonte do menu não encontrada");
+        }
+    }
+    [KSPAddon(KSPAddon.Startup.FlightAndKSC, false)] public class RelabFlightAndKSC : RelabAddon { }
+    [KSPAddon(KSPAddon.Startup.TrackingStation, false)] public class RelabTracking : RelabAddon { }
 
     // Botão na barra do jogo; liga o trabalho e a tela
-    public class LabRelayAddon : MonoBehaviour
+    public class RelabAddon : MonoBehaviour
     {
-        public static LabRelayAddon Instance;
+        public static RelabAddon Instance;
         KSP.UI.Screens.ApplicationLauncherButton button;
         LabScreen screen;
         WarpJob job; Coroutine work, sending;
@@ -44,7 +54,7 @@ namespace LabRelay
             if (button != null || !KSP.UI.Screens.ApplicationLauncher.Ready || KSP.UI.Screens.ApplicationLauncher.Instance == null) return;
             button = KSP.UI.Screens.ApplicationLauncher.Instance.AddModApplication(Open, Dismiss, null, null, null, null,
                 KSP.UI.Screens.ApplicationLauncher.AppScenes.FLIGHT | KSP.UI.Screens.ApplicationLauncher.AppScenes.MAPVIEW | KSP.UI.Screens.ApplicationLauncher.AppScenes.SPACECENTER | KSP.UI.Screens.ApplicationLauncher.AppScenes.TRACKSTATION,
-                GameDatabase.Instance.GetTexture("LabRelay/Icons/icon", false));
+                GameDatabase.Instance.GetTexture("Relab/Icons/icon", false));
         }
         void RemoveButton(GameScenes s)
         {

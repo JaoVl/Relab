@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace LabRelay
+namespace Relab
 {
     enum Stage { Active, Waiting, Done }
 

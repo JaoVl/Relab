@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LabRelay
+namespace Relab
 {
     // Uma aba da janela
     interface IPage { RectTransform Root { get; } void Read(); void Update(TextMeshProUGUI title, TextMeshProUGUI phase); }
@@ -17,18 +17,18 @@ namespace LabRelay
         static System.Guid ship; // última nave no controle: ao trocar de nave, a aba vai para o laboratório dela
         static uint chosen; // lembra o laboratório entre uma abertura e outra
 
-        readonly LabRelayAddon addon; readonly ExperimentList list; readonly MapPanel map; readonly EnergyBar energy;
+        readonly RelabAddon addon; readonly ExperimentList list; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice;
         readonly Button[] goals = new Button[4]; readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[4];
         readonly Button prev, following, stop; readonly Dial data, science; readonly TextMeshProUGUI sent, left, speed, round;
         WarpJob job; List<LabInfo> labs = new List<LabInfo>(); LabInfo lab;
         public RectTransform Root { get; private set; }
 
-        public LabPage(LabRelayAddon a, Transform win)
+        public LabPage(RelabAddon a, Transform win)
         {
             addon = a; Root = Ui.Node("lab", win, 0, 0, 1920, 1060);
             prev = Ui.Btn(Root, X - W / 2 + 28, 486, 56, 52, Ui.Track, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
             following = Ui.Btn(Root, X - W / 2 + 96, 486, 56, 52, Ui.Track, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
-            list = new ExperimentList(Root, -640, -32, 956);
+            list = new ExperimentList(Root, -640, -32, 956, () => Read());
             map = MapPanel.Create(Root, X, 176, W, 540);
             for (int n = 0; n < 4; n++)
             {
@@ -39,7 +39,7 @@ namespace LabRelay
             stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopWarp()); Ui.Txt(stop.transform, 0, 0, 600, 44, 26, Ui.Lime, Text.L("stop"));
             data = new Dial(Root, -195, Ui.Lime, Text.L("scrData")); science = new Dial(Root, 125, Ui.Blue, Text.L("scrLab"));
             sent = Ui.Card4(Root, 0, Text.L("scrSent")); left = Ui.Card4(Root, 1, Text.L("scrLeft")); speed = Ui.Card4(Root, 2, Text.L("scrSpeed")); round = Ui.Card4(Root, 3, Text.L("scrRound"));
-            energy = new EnergyBar(Root, 614, -476, 632);
+            energy = new EnergyBar(Root, 614, -476, 632); notice = new Notice(Root, X, -40);
         }
         public void Follow(WarpJob j) { job = j; chosen = j.LabId; Read(); }
         public void Highlight(string id) { list.Select(id); }
@@ -67,6 +67,7 @@ namespace LabRelay
         public void Update(TextMeshProUGUI title, TextMeshProUGUI phase)
         {
             bool mine = job != null && lab != null && job.LabId == lab.partId, busy = addon.Busy;
+            notice.Set(job, job != null && job.Failed, job == null ? "" : job.Phase, job != null && job.Result == "sumiu");
             if (busy) foreach (var g in goals) g.interactable = false;
             prev.interactable = following.interactable = !busy;
             title.text = lab == null ? Text.L("none") : lab.vessel.GetDisplayName() + (labs.Count > 1 ? "  (" + (labs.IndexOf(lab) + 1) + "/" + labs.Count + ")" : "");
@@ -77,7 +78,7 @@ namespace LabRelay
             sent.text = mine ? job.Sent.ToString("N0") : "-"; left.text = mine && busy ? Text.Time(job.TimeLeft) : "-";
             speed.text = TimeWarp.CurrentRate.ToString("N0") + "x"; round.text = mine ? job.Round.ToString() : "-";
             foreach (var g in goals) g.gameObject.SetActive(!busy);
-            stop.gameObject.SetActive(busy); list.Update(d); energy.Update(lab == null ? null : lab.vessel);
+            stop.gameObject.SetActive(busy); list.Update(d, busy); energy.Update(lab == null ? null : lab.vessel);
         }
     }
 }
