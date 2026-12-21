@@ -39,7 +39,8 @@ namespace LabWarp
 
         public static MapPanel Create(Transform parent, float x, float y, float w, float h)
         {
-            var img = Ui.Node("mapa", parent, x, y, w, h, typeof(RawImage), typeof(RectMask2D));
+            var shape = Ui.Round(parent, x, y, w, h, Color.white, false); shape.gameObject.AddComponent<Mask>().showMaskGraphic = false; // recorta com cantos redondos
+            var img = Ui.Node("mapa", shape.transform, 0, 0, w, h, typeof(RawImage));
             var m = img.gameObject.AddComponent<MapPanel>(); m.rt = img;
             m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 4; img.GetComponent<RawImage>().texture = m.tex;
             m.cam = new GameObject("LabWarpMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;

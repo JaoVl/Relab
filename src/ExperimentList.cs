@@ -6,14 +6,13 @@ using UnityEngine.UI;
 
 namespace LabWarp
 {
-    // Lista rolável à esquerda: verde = em pesquisa, branco = na fila, cinza = concluído
+    // Lista rolável à esquerda. Cor do contorno: verde = em pesquisa, branco = na fila, cinza = concluído
     class ExperimentList
     {
         const float RowH = 88, Gap = 8, W = 520;
-        static readonly Color White = new Color32(232, 234, 240, 255), Dark = new Color32(20, 22, 28, 255), Gray = new Color32(38, 40, 48, 255),
-                              GrayLit = new Color32(74, 78, 92, 255), GrayText = new Color32(112, 116, 128, 255);
+        static readonly Color White = new Color32(232, 234, 240, 255), Gray = new Color32(72, 75, 87, 255), GrayText = new Color32(104, 108, 120, 255), Glow = new Color32(52, 55, 67, 255);
 
-        class Row { public Experiment e; public RectTransform rt; public Image back, edge, bar; public RawImage photo; public TextMeshProUGUI title, place, state; public float y; }
+        class Row { public Experiment e; public RectTransform rt; public Image fill, edge, bar; public RawImage icon, planet; public TextMeshProUGUI title, place, state; public float y; }
 
         readonly RectTransform content;
         readonly TextMeshProUGUI count, empty;
@@ -24,7 +23,7 @@ namespace LabWarp
 
         public ExperimentList(Transform parent, float x, float y, float h)
         {
-            var panel = Ui.Box(parent, x, y, 560, h, Ui.Card).transform; height = h - 80;
+            var panel = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; height = h - 80;
             Ui.Txt(panel, -90, h / 2 - 34, 340, 36, 26, Ui.Bright, Text.L("expTitle"), TextAlignmentOptions.Left);
             count = Ui.Txt(panel, 130, h / 2 - 34, 260, 30, 17, Ui.Dim, "", TextAlignmentOptions.Right);
             var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>();
@@ -69,30 +68,32 @@ namespace LabWarp
         Row Make(Experiment e)
         {
             var r = new Row { e = e, y = float.NaN };
-            var b = Ui.Btn(content, 0, 0, W, RowH, Color.white, () => Select(e.id)); r.back = b.GetComponent<Image>(); r.rt = r.back.rectTransform;
+            var b = Ui.Btn(content, 0, 0, W, RowH, new Color(0, 0, 0, 0.004f), () => Select(e.id)); r.rt = (RectTransform)b.transform; b.transition = Selectable.Transition.None;
             r.rt.anchorMin = r.rt.anchorMax = new Vector2(0.5f, 1f);
-            var cs = b.colors; cs.normalColor = cs.highlightedColor = Color.white; cs.colorMultiplier = 1; b.colors = cs;
-            r.edge = Ui.Box(r.rt, -W / 2 + 3, 0, 6, RowH, Ui.Lime); r.edge.raycastTarget = false;
-            var sq = Ui.Box(r.rt, -W / 2 + 52, 0, 72, 72, Ui.Card); sq.raycastTarget = false;
-            var tex = PartPhoto.Get(e.kind);
-            if (tex == null) Ui.Txt(sq.transform, 0, 0, 70, 40, 26, Ui.Dim, e.title.Length > 1 ? e.title.Substring(0, 2).ToUpper() : e.title);
-            r.photo = Ui.Node("foto", sq.transform, 0, 0, 68, 68, typeof(RawImage)).GetComponent<RawImage>(); r.photo.texture = tex; r.photo.enabled = tex != null; r.photo.raycastTarget = false;
-            r.title = Ui.Txt(r.rt, 44, 24, 408, 28, 20, Dark, e.title, TextAlignmentOptions.Left);
-            r.place = Ui.Txt(r.rt, 44, -1, 408, 24, 16, Dark, e.place, TextAlignmentOptions.Left);
-            r.state = Ui.Txt(r.rt, 44, -25, 408, 22, 15, Dark, "", TextAlignmentOptions.Left);
-            r.bar = Ui.Box(r.rt, 0, 0, W, 4, new Color(0, 0, 0, 0.55f)); r.bar.raycastTarget = false;
-            r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2, -RowH / 2 + 2);
+            r.fill = Ui.Round(r.rt, 0, 0, W, RowH, Color.clear, false); r.edge = Ui.Round(r.rt, 0, 0, W, RowH, White, true);
+            r.icon = Drawing(r.rt, -W / 2 + 48, 60, Icons.Experiment(e.kind)); r.planet = Drawing(r.rt, W / 2 - 46, 56, e.body == "" ? null : Icons.Planet(e.body));
+            r.title = Ui.Txt(r.rt, 2, 23, 336, 28, 20, White, e.title, TextAlignmentOptions.Left);
+            r.place = Ui.Txt(r.rt, 2, -2, 336, 24, 16, White, e.place, TextAlignmentOptions.Left);
+            r.state = Ui.Txt(r.rt, 2, -25, 336, 22, 15, White, "", TextAlignmentOptions.Left);
+            r.bar = Ui.Box(r.rt, 0, 0, W, 3, Ui.Lime); r.bar.raycastTarget = false;
+            r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2 + 20, -RowH / 2 + 5);
             return r;
+        }
+        static RawImage Drawing(Transform p, float x, float size, Texture2D t)
+        {
+            var i = Ui.Node("desenho", p, x, 0, size, size, typeof(RawImage)).GetComponent<RawImage>();
+            i.texture = t; i.enabled = t != null; i.raycastTarget = false;
+            return i;
         }
         void Paint(Row r)
         {
             bool sel = r.e.id == selected, done = r.e.stage == Stage.Done, active = r.e.stage == Stage.Active;
-            r.back.color = active ? Ui.Lime : !done ? White : sel ? GrayLit : Gray;
-            r.edge.enabled = sel; r.edge.color = active ? Dark : done ? Ui.Lime : Ui.Blue;
-            r.title.color = r.place.color = r.state.color = !done ? Dark : sel ? Ui.Bright : GrayText;
-            r.photo.color = done && !sel ? new Color(0.45f, 0.45f, 0.45f) : Color.white;
+            var line = active ? Ui.Lime : !done ? White : sel ? Ui.Bright : Gray;
+            r.edge.color = r.icon.color = r.planet.color = line; r.fill.color = sel ? Glow : Color.clear;
+            r.title.color = done && !sel ? GrayText : Ui.Bright; r.place.color = done && !sel ? GrayText : Ui.Dim;
+            r.state.color = active ? Ui.Lime : r.place.color;
             r.state.text = active ? Text.L("expActive", (r.e.progress * 100).ToString("N0")) : Text.L(done ? "expDone" : "expWait");
-            r.bar.enabled = active; r.bar.rectTransform.sizeDelta = new Vector2(W * r.e.progress, 4);
+            r.bar.enabled = active; r.bar.rectTransform.sizeDelta = new Vector2((W - 40) * r.e.progress, 3);
         }
     }
 }

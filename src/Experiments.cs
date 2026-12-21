@@ -10,7 +10,7 @@ namespace LabWarp
     // Um experimento colocado no laboratório
     class Experiment
     {
-        public string id, kind, title, place;
+        public string id, kind, body = "", title, place;
         public double weight;      // dados que ele rende (estimativa)
         public Stage stage;
         public float progress;     // só vale para o que está em pesquisa
@@ -38,7 +38,7 @@ namespace LabWarp
             string place = body == null ? rest : body.displayName.LocalizeRemoveGender();
             if (biome != "") place += " - " + ScienceUtil.GetBiomedisplayName(body, biome);
             if (sit != "") place += " - " + Text.L("sit" + sit);
-            return new Experiment { id = id, kind = kind, title = exp != null ? exp.experimentTitle : kind, place = place, weight = Weight(exp, body, sit) };
+            return new Experiment { id = id, kind = kind, body = body == null ? "" : body.name, title = exp != null ? exp.experimentTitle : kind, place = place, weight = Weight(exp, body, sit) };
         }
         static double Weight(ScienceExperiment exp, CelestialBody b, string sit)
         {

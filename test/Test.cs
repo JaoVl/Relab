@@ -47,7 +47,7 @@ public class LabWarpTest : MonoBehaviour
         var vn = ProtoVessel.CreateVesselNode(name, VesselType.Station, orb, 0, new[] { pn });
         g.AddVessel(vn);
     }
-    static void Refill(string n) { var i = Lab(n); var l = i.conv.part.FindModuleImplementing<ModuleScienceLab>(); l.dataStored = 750; l.storedScience = 0; l.ExperimentData.Clear(); l.ExperimentData.AddRange(new[] { "crewReport@MunSrfLandedMidlands", "mysteryGoo@MunInSpaceLow", "temperatureScan@MinmusSrfLandedFlats", "crewReport@KerbinInSpaceHigh", "evaReport@MunSrfLandedHighlands", "surfaceSample@MunSrfLandedMidlands", "mobileMaterialsLab@MunInSpaceHigh", "seismicScan@MunSrfLandedPoles", "barometerScan@KerbinFlyingLowShores", "mysteryGoo@MinmusInSpaceLow", "gravityScan@MinmusInSpaceHighGreaterFlats", "surfaceSample@MinmusSrfLandedFlats" }); if (!i.conv.IsActivated) i.conv.StartResourceConverter(); }
+    static void Refill(string n) { var i = Lab(n); var l = i.conv.part.FindModuleImplementing<ModuleScienceLab>(); l.dataStored = 750; l.storedScience = 0; l.ExperimentData.Clear(); l.ExperimentData.AddRange(new[] { "crewReport@MunSrfLandedMidlands", "mysteryGoo@MunInSpaceLow", "temperatureScan@MinmusSrfLandedFlats", "crewReport@KerbinInSpaceHigh", "evaReport@MunSrfLandedHighlands", "deployedWeatherReport@DunaSrfLanded", "surfaceSample@MunSrfLandedMidlands", "mobileMaterialsLab@MunInSpaceHigh", "seismicScan@MunSrfLandedPoles", "barometerScan@KerbinFlyingLowShores", "mysteryGoo@MinmusInSpaceLow", "gravityScan@MinmusInSpaceHighGreaterFlats", "infraredTelescope@SunInSpaceHigh", "atmosphereAnalysis@DunaFlyingLow", "surfaceSample@MinmusSrfLandedFlats" }); if (!i.conv.IsActivated) i.conv.StartResourceConverter(); }
     IEnumerator WarpAndLog(string n, Goal g)
     {
         var i = Lab(n); double end = i.EndUT(g), t0 = i.Now; float r0 = Time.realtimeSinceStartup;
@@ -76,7 +76,7 @@ public class LabWarpTest : MonoBehaviour
         while (HighLogic.LoadedScene != GameScenes.FLIGHT || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null) yield return null;
         yield return W(4); Refill(nm); string r0 = Rates(); float s0 = ResearchAndDevelopment.Instance.Science;
         LabWarpAddon.Instance.Open(); yield return W(2); Shot("2_nave"); yield return W(0.5f);
-        LabWarpAddon.Instance.Begin(Lab(nm), Goal.Smart); yield return W(4); Shot("3_warp"); yield return W(10); Shot("4_warp");
+        LabWarpAddon.Instance.Begin(Lab(nm), Goal.Smart); yield return W(4); Shot("3_warp"); yield return W(10); Shot("4_warp"); yield return W(14); Shot("4b_warp");
         for (float w = 0; w < 90 && LabWarpAddon.Instance.Busy; w += Time.unscaledDeltaTime) yield return null;
         var scr = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); scr.GetType().GetMethod("Highlight").Invoke(scr, new object[] { "mysteryGoo@MunInSpaceLow" });
         scr.GetComponentInChildren<UnityEngine.UI.ScrollRect>().verticalNormalizedPosition = 0;

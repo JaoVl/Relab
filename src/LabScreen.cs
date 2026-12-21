@@ -2,11 +2,23 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace LabWarp
 {
-    // Página única: experimentos à esquerda, mapa em cima à direita, botões e andamento embaixo
+    // Arrastar pelo fundo da janela muda ela de lugar
+    class WindowDrag : MonoBehaviour, IDragHandler
+    {
+        public System.Action<Vector2> moved;
+        public void OnDrag(PointerEventData e)
+        {
+            var rt = (RectTransform)transform; var p = rt.anchoredPosition + e.delta / GetComponentInParent<Canvas>().scaleFactor;
+            rt.anchoredPosition = p = new Vector2(Mathf.Clamp(p.x, -700, 700), Mathf.Clamp(p.y, -400, 110)); moved(p);
+        }
+    }
+
+    // Janela única: experimentos à esquerda, mapa em cima à direita, botões e andamento embaixo
     class LabScreen : MonoBehaviour
     {
         const string Lock = "LabWarpScreen";
@@ -19,7 +31,9 @@ namespace LabWarp
         ExperimentList list; MapPanel map;
         readonly Button[] goals = new Button[4]; readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[4];
         Button prev, following; Image dataRing, sciRing;
-        TextMeshProUGUI title, phase, dataPct, dataSub, sciNum, sciSub, sent, left, speed, round, button;
+        TextMeshProUGUI title, phase, dataPct, dataSub, sciNum, sciSub, sent, left, speed, round;
+        Image shade; RectTransform win; Button stop; bool held;
+        static Vector2 place; // onde o jogador deixou a janela
         float next;
 
         public static LabScreen Open(LabWarpAddon addon)
@@ -28,43 +42,53 @@ namespace LabWarp
             var c = go.GetComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 30000;
             var s = go.GetComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var p = go.AddComponent<LabScreen>(); p.addon = addon; p.Build();
-            InputLockManager.SetControlLock(ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.GROUPS_ALL | ControlTypes.CAMERACONTROLS | ControlTypes.CAMERAMODES
-                | ControlTypes.MAP_TOGGLE | ControlTypes.KSC_FACILITIES | ControlTypes.TRACKINGSTATION_ALL, Lock);
             return p;
         }
-        void OnDestroy() { InputLockManager.RemoveControlLock(Lock); }
+        void OnDestroy() { Hold(false); }
+        // Com o mouse na janela, ou durante o warp, os cliques e teclas não chegam na nave
+        void Hold(bool on)
+        {
+            if (on == held) return;
+            held = on;
+            if (!on) InputLockManager.RemoveControlLock(Lock);
+            else InputLockManager.SetControlLock(ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.GROUPS_ALL | ControlTypes.CAMERACONTROLS | ControlTypes.CAMERAMODES
+                | ControlTypes.MAP_TOGGLE | ControlTypes.KSC_FACILITIES | ControlTypes.TRACKINGSTATION_ALL, Lock);
+        }
 
         public void Follow(WarpJob j) { job = j; chosen = j.LabId; Read(); }
         public void Highlight(string id) { list.Select(id); }
 
         TextMeshProUGUI Card(float x, float y, string label)
         {
-            var b = Ui.Box(transform, x, y, 310, 112, Ui.Card).transform;
+            var b = Ui.Round(win, x, y, 310, 130, Ui.Card, false).transform;
             Ui.Txt(b, 0, 28, 290, 28, 18, Ui.Dim, label);
             return Ui.Txt(b, 0, -14, 290, 46, 30, Ui.Bright, "");
         }
         void Build()
         {
-            var bg = Ui.Box(transform, 0, 0, 0, 0, Ui.Back).rectTransform; bg.anchorMin = Vector2.zero; bg.anchorMax = Vector2.one; bg.offsetMin = bg.offsetMax = Vector2.zero;
-            Ui.Txt(transform, -640, 500, 560, 50, 34, Ui.Lime, "LabWarp", TextAlignmentOptions.Left);
-            title = Ui.Txt(transform, X, 506, 1000, 40, 28, Ui.Bright, ""); phase = Ui.Txt(transform, X, 472, 1100, 28, 19, Ui.Dim, "");
-            prev = Ui.Btn(transform, X - W / 2 + 28, 494, 56, 52, Ui.Card, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
-            following = Ui.Btn(transform, X + W / 2 - 28, 494, 56, 52, Ui.Card, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
-            list = new ExperimentList(transform, -640, -22, 956);
-            map = MapPanel.Create(transform, X, 228, W, 440);
+            shade = Ui.Box(transform, 0, 0, 0, 0, Color.clear); var sr = shade.rectTransform; sr.anchorMin = Vector2.zero; sr.anchorMax = Vector2.one; sr.offsetMin = sr.offsetMax = Vector2.zero;
+            var back = Ui.Round(transform, place.x, place.y, 1920, 1060, Ui.Back, false); back.raycastTarget = true; win = back.rectTransform; win.localScale = Vector3.one * 0.8f;
+            back.gameObject.AddComponent<WindowDrag>().moved = p => place = p;
+            Ui.Round(win, 0, 0, 1920, 1060, Ui.Track, true);
+            Ui.Txt(win, -640, 488, 560, 50, 34, Ui.Lime, "LabWarp", TextAlignmentOptions.Left);
+            title = Ui.Txt(win, X, 500, 900, 40, 28, Ui.Bright, ""); phase = Ui.Txt(win, X, 466, 900, 28, 19, Ui.Dim, "");
+            prev = Ui.Btn(win, X - W / 2 + 28, 486, 56, 52, Ui.Card, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
+            following = Ui.Btn(win, X + W / 2 - 96, 486, 56, 52, Ui.Card, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
+            var x = Ui.Btn(win, X + W / 2 - 28, 486, 56, 52, Ui.Card, () => addon.Dismiss()); Ui.Txt(x.transform, 0, 0, 50, 40, 26, Ui.Bright, "X");
+            list = new ExperimentList(win, -640, -32, 956);
+            map = MapPanel.Create(win, X, 176, W, 540);
             for (int n = 0; n < 4; n++)
             {
                 var g = Goals[n]; float w = (W - 36) / 4;
-                goals[n] = Ui.Btn(transform, X - W / 2 + w / 2 + n * (w + 12), -42, w, 76, Ui.Track, () => { if (lab != null) addon.Begin(lab, g); });
+                goals[n] = Ui.Btn(win, X - W / 2 + w / 2 + n * (w + 12), -146, w, 80, Ui.Track, () => { if (lab != null) addon.Begin(lab, g); });
                 goalText[n] = Ui.Txt(goals[n].transform, 0, 0, w - 12, 66, 21, Ui.Bright, "");
             }
-            Ui.Txt(transform, X, -98, W, 26, 16, Ui.Dim, Text.L(HighLogic.LoadedSceneIsFlight ? "tipFlight" : "tipKSC"));
-            dataRing = Ui.Ring(transform, -200, -262, 280, Ui.Lime); sciRing = Ui.Ring(transform, 110, -262, 280, Ui.Blue);
-            Ui.Txt(transform, -200, -212, 210, 24, 17, Ui.Dim, Text.L("scrData")); Ui.Txt(transform, 110, -212, 210, 24, 17, Ui.Dim, Text.L("scrLab"));
-            dataPct = Ui.Txt(transform, -200, -258, 240, 60, 52, Ui.Bright, ""); sciNum = Ui.Txt(transform, 110, -258, 240, 60, 52, Ui.Bright, "");
-            dataSub = Ui.Txt(transform, -200, -306, 210, 24, 17, Ui.Dim, ""); sciSub = Ui.Txt(transform, 110, -306, 210, 24, 17, Ui.Dim, "");
-            sent = Card(453, -202, Text.L("scrSent")); left = Card(775, -202, Text.L("scrLeft")); speed = Card(453, -326, Text.L("scrSpeed")); round = Card(775, -326, Text.L("scrRound"));
-            var b = Ui.Btn(transform, X, -464, W, 64, Ui.Card, () => addon.StopOrClose()); button = Ui.Txt(b.transform, 0, 0, 600, 44, 26, Ui.Lime, "");
+            stop = Ui.Btn(win, X, -146, W, 80, Ui.Track, () => addon.StopWarp()); Ui.Txt(stop.transform, 0, 0, 600, 44, 26, Ui.Lime, Text.L("stop"));
+            dataRing = Ui.Ring(win, -195, -354, 296, Ui.Lime); sciRing = Ui.Ring(win, 125, -354, 296, Ui.Blue);
+            Ui.Txt(win, -195, -302, 210, 24, 17, Ui.Dim, Text.L("scrData")); Ui.Txt(win, 125, -302, 210, 24, 17, Ui.Dim, Text.L("scrLab"));
+            dataPct = Ui.Txt(win, -195, -350, 240, 60, 52, Ui.Bright, ""); sciNum = Ui.Txt(win, 125, -350, 240, 60, 52, Ui.Bright, "");
+            dataSub = Ui.Txt(win, -195, -400, 210, 24, 17, Ui.Dim, ""); sciSub = Ui.Txt(win, 125, -400, 210, 24, 17, Ui.Dim, "");
+            sent = Card(453, -283, Text.L("scrSent")); left = Card(775, -283, Text.L("scrLeft")); speed = Card(453, -425, Text.L("scrSpeed")); round = Card(775, -425, Text.L("scrRound"));
             Read(); Update();
         }
         void Step(int d)
@@ -102,7 +126,11 @@ namespace LabWarp
             sciRing.fillAmount = cap <= 0 ? 0 : (float)(sci / cap); sciNum.text = sci.ToString("N0"); sciSub.text = Text.L("scrOf", cap.ToString("N0"));
             sent.text = mine ? job.Sent.ToString("N0") : "-"; left.text = mine && busy ? Text.Time(job.TimeLeft) : "-";
             speed.text = TimeWarp.CurrentRate.ToString("N0") + "x"; round.text = mine ? job.Round.ToString() : "-";
-            button.text = Text.L(busy ? "stop" : "close");
+            foreach (var g in goals) g.gameObject.SetActive(!busy);
+            stop.gameObject.SetActive(busy);
+            // no warp o jogo piscaria atrás da janela: escurece o fundo; fora dele o jogo fica livre em volta
+            var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); shade.raycastTarget = busy;
+            Hold(busy || RectTransformUtility.RectangleContainsScreenPoint(win, Input.mousePosition, null));
             list.Update(data);
         }
     }

@@ -10,7 +10,7 @@ namespace LabWarp
     {
         public static readonly Color Back = new Color32(16, 17, 21, 255), Card = new Color32(30, 31, 38, 255), Track = new Color32(44, 46, 56, 255),
                                      Lime = new Color32(190, 255, 0, 255), Blue = new Color32(77, 166, 255, 255), Bright = new Color32(236, 238, 242, 255), Dim = new Color32(150, 155, 168, 255);
-        static Sprite ring;
+        static Sprite ring, frame, plate;
 
         public static RectTransform Node(string name, Transform parent, float x, float y, float w, float h, params Type[] parts)
         {
@@ -33,7 +33,7 @@ namespace LabWarp
         }
         public static Button Btn(Transform p, float x, float y, float w, float h, Color back, UnityEngine.Events.UnityAction click)
         {
-            var b = Box(p, x, y, w, h, back); var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = b;
+            var b = Round(p, x, y, w, h, back, false); b.raycastTarget = true; var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = b;
             var cs = btn.colors; cs.normalColor = new Color(0.8f, 0.8f, 0.8f); cs.highlightedColor = Color.white; cs.pressedColor = new Color(0.6f, 0.6f, 0.6f);
             cs.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f); cs.colorMultiplier = 1.25f; btn.colors = cs;
             var nav = btn.navigation; nav.mode = Navigation.Mode.None; btn.navigation = nav;
@@ -46,6 +46,26 @@ namespace LabWarp
             var i = Box(p, x, y, size, size, c); i.sprite = RingSprite();
             i.type = Image.Type.Filled; i.fillMethod = Image.FillMethod.Radial360; i.fillOrigin = 2; i.fillClockwise = true; i.fillAmount = 0;
             return i;
+        }
+        // Retângulo de cantos redondos: só o contorno, ou cheio
+        public static Image Round(Transform p, float x, float y, float w, float h, Color c, bool outline)
+        {
+            var i = Box(p, x, y, w, h, c); i.type = Image.Type.Sliced; i.raycastTarget = false;
+            i.sprite = outline ? frame ?? (frame = RoundSprite(2.5f)) : plate ?? (plate = RoundSprite(99));
+            return i;
+        }
+        static Sprite RoundSprite(float line)
+        {
+            const int n = 64; const float R = 18;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false); var px = new Color32[n * n];
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                var q = new Vector2(Mathf.Abs(x - 31.5f) - (32 - R), Mathf.Abs(y - 31.5f) - (32 - R));
+                float d = R - new Vector2(Mathf.Max(q.x, 0), Mathf.Max(q.y, 0)).magnitude - Mathf.Min(Mathf.Max(q.x, q.y), 0); // distância até a borda, para dentro
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(d) * Mathf.Clamp01(line + 0.5f - d)));
+            }
+            t.SetPixels32(px); t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(22, 22, 22, 22));
         }
         static Sprite RingSprite()
         {
