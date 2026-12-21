@@ -9,11 +9,11 @@ namespace Relab
     // Envio de experimentos para outra nave, em 1x. Cada um só sai daqui depois de chegar inteiro lá, então parar no meio não perde nada.
     public class RelayJob
     {
-        internal readonly Vessel From, To; internal readonly List<CargoItem> Items; internal Route Path;
+        internal readonly Vessel From, To; internal readonly List<CargoItem> Items; internal Route Path; readonly HashSet<Guid> on; // os satélites escolhidos; nulo = o jogo escolhe
         public bool Running = true; public string Phase = "", Result = ""; public int Done, Current, Packet, Packets; public double Speed;
         readonly double total; double before, now;
 
-        internal RelayJob(Vessel from, Vessel to, List<CargoItem> items) { From = from; To = to; Items = items; foreach (var i in items) total += i.data.dataAmount; }
+        internal RelayJob(Vessel from, Vessel to, List<CargoItem> items, HashSet<Guid> on) { this.on = on == null ? null : new HashSet<Guid>(on); From = from; To = to; Items = items; foreach (var i in items) total += i.data.dataAmount; }
 
         public double Total { get { return total; } }
         public double Sent { get { return before + now; } }
@@ -25,10 +25,18 @@ namespace Relab
         // A antena aberta mais rápida. A escolha do jogo não serve: ela exige ligação com Kerbin, e aqui basta alcançar a outra nave.
         internal static IScienceDataTransmitter Antenna(Vessel v)
         {
-            if (v == null || !v.loaded) return null;
+            if (v == null) return null;
+            // nave distante: os números da antena vêm do modelo da peça; antena dobrável só vale aberta
+            if (!v.loaded) return v.protoVessel == null ? null : v.protoVessel.protoPartSnapshots.Where(Unfolded).SelectMany(p => p.partInfo.partPrefab.FindModulesImplementing<ModuleDataTransmitter>())
+                .Where(t => t.antennaType != AntennaType.INTERNAL).OrderByDescending(t => t.DataRate).ThenBy(t => t.DataResourceCost).FirstOrDefault();
             return v.FindPartModulesImplementing<ModuleDataTransmitter>().Where(t => t.antennaType != AntennaType.INTERNAL && t.CanComm()).OrderByDescending(t => t.DataRate).ThenBy(t => t.DataResourceCost).FirstOrDefault();
         }
 
+        static bool Unfolded(ProtoPartSnapshot p)
+        {
+            if (p.partInfo == null || p.partInfo.partPrefab == null) return false;
+            var m = p.FindModule("ModuleDeployableAntenna"); return m == null || m.moduleValues.GetValue("deployState") == "EXTENDED";
+        }
         void Finish(string result, string text) { Result = result; Phase = text; Running = false; Speed = 0; Text.Show(text); }
         public void Cancel() { if (Running) Finish("parado", Text.L("rlStopped")); }
 
@@ -39,28 +47,28 @@ namespace Relab
         public IEnumerator Run()
         {
             if (TimeWarp.CurrentRateIndex > 0) TimeWarp.SetRate(0, true);
-            float look = 0, stuck = 0; IScienceDataTransmitter antenna = null; int kept = 0;
+            bool near = From.loaded; float look = 0, stuck = 0; IScienceDataTransmitter antenna = null; int kept = 0;
             for (Current = 0; Current < Items.Count; Current++)
             {
                 var item = Items[Current]; now = 0; double size = Math.Max(0.001, item.data.dataAmount);
                 while (now < size)
                 {
                     yield return new WaitForFixedUpdate();
-                    if (From == null || !From.loaded || To == null || From.state == Vessel.State.DEAD || To.state == Vessel.State.DEAD) { Finish("sumiu", Text.L("rlStopLost")); yield break; }
-                    if (Time.unscaledTime >= look) { look = Time.unscaledTime + 1; antenna = Antenna(From); Path = new Signals(From).To(To); if (antenna != null) Path = Signals.Split(From, To, Path, antenna.DataRate); }
+                    if (From == null || From.loaded != near || To == null || From.state == Vessel.State.DEAD || To.state == Vessel.State.DEAD) { Finish("sumiu", Text.L("rlStopLost")); yield break; }
+                    if (Time.unscaledTime >= look) { look = Time.unscaledTime + 1; antenna = Antenna(From); Path = Signals.Pick(From, To, on); }
                     double want = Rate(antenna, Path); Speed = 0;
                     if (TimeWarp.CurrentRateIndex > 0 && TimeWarp.WarpMode == TimeWarp.Modes.HIGH) { Phase = Text.L("rlPaused"); continue; }
                     if (antenna == null) { Phase = Text.L("rlNoAntenna"); if (Late(ref stuck)) { Finish("antena", Text.L("rlNoAntenna")); yield break; } continue; }
                     if (Path == null) { Phase = Text.L("rlNoSignal"); if (Late(ref stuck)) { Finish("sinal", Text.L("rlNoSignal")); yield break; } continue; }
                     double step = Math.Min(want * TimeWarp.fixedDeltaTime, size - now), cost = step * antenna.DataResourceCost;
-                    double got = cost <= 1e-9 ? 1 : ((PartModule)antenna).part.RequestResource(PartResourceLibrary.ElectricityHashcode, cost) / cost;
+                    double got = Battery.Draw(From, antenna, cost);
                     now += step * Math.Max(0, Math.Min(1, got)); if (size - now < 1e-4) now = size;
                     Speed = want * got; double packet = Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize); Packets = (int)Math.Ceiling(total / packet); Packet = Math.Min(Packets, (int)(Sent / packet) + 1);
                     Phase = got < 0.05 ? Text.L("rlNoPower") : Text.L("rlSending") + "  -  " + Text.L("rlPacket", Packet.ToString("N0"), Packets.ToString("N0"));
                     if (got >= 0.05) stuck = 0; else if (Late(ref stuck)) { Finish("energia", Text.L("rlStopPower")); yield break; }
                 }
                 before += size; now = 0;
-                if (item.Exists && Storage.Store(To, item.data, true)) { item.box.DumpData(item.data); item.sent = true; Done++; }
+                if (item.Exists && Storage.Store(To, item.data, true)) { item.Remove(); item.sent = true; Done++; }
                 else kept++;
             }
             Text.Log("enviados " + Done + ", mantidos " + kept);

@@ -63,6 +63,10 @@ namespace Relab
         public static Texture2D Warning() { return Get("aviso", () => "L 50 86 8 16 92 16 50 86; L 50 62 50 40; C 50 29 2", 5); }
         public static Texture2D Cross() { return Get("x", () => "L 24 24 76 76; L 24 76 76 24", 7); }
         public static Texture2D Dish() { return Get("antena", () => "A 56 56 34 135 315; L 32 80 80 32; L 56 56 70 70; C 74 74 5; L 34 30 28 10; L 12 10 50 10", 3); }
+        public static Texture2D Beacon() { return Get("antena de lado", () => "A 64 56 32 105 255; L 56 87 56 25; L 33 56 62 56; C 66 56 4; L 40 34 32 10; L 14 10 50 10", 2.4f); }
+        public static Texture2D Clock() { return Get("relogio", () => "C 50 50 38; L 50 50 50 74; L 50 50 67 41", 4); }
+        public static Texture2D Bolt() { return Get("raio", () => "L 58 92 26 46 48 46 40 8 74 56 52 56 58 92", 4); }
+        public static Texture2D Science() { return Get("ciencia", () => "C 50 50 6; E 50 50 40 15 0; E 50 50 40 15 60; E 50 50 40 15 120", 3.4f); }
         public static Texture2D Ship(bool lab)
         {
             return lab ? Get("nave lab", () => "L 36 30 36 70 64 70 64 30 36 30; L 40 70 44 82 56 82 60 70; L 40 30 44 18 56 18 60 30; L 36 50 24 50; L 64 50 76 50; L 4 38 24 38 24 62 4 62 4 38; L 76 38 96 38 96 62 76 62 76 38; L 14 38 14 62; L 86 38 86 62; C 50 50 6")
@@ -76,6 +80,9 @@ namespace Relab
                 if (Experiments[n, 0] != "" && id.IndexOf(Experiments[n, 0], StringComparison.OrdinalIgnoreCase) >= 0) key = Experiments[n, 0];
             return Get("e:" + key, () => Find(Experiments, key));
         }
+        // O mesmo desenho, para aparecer grande: mais pontos e traço mais fino
+        public static Texture2D BigPlanet(string name) { return Get("grande:" + name, () => Find(Planets, name) ?? Invent(name), 0.8f, 512); }
+        public static Texture2D Box() { return Get("pacote", () => "L 50 92 14 74 14 30 50 10 86 30 86 74 50 92; L 14 74 50 54 86 74; L 50 54 50 10", 4); }
         public static Texture2D Planet(string name) { return Get("p:" + name, () => Find(Planets, name) ?? Invent(name)); }
 
         static string Find(string[,] t, string key)
@@ -95,14 +102,14 @@ namespace Relab
             }
             return s;
         }
-        static Texture2D Get(string key, Func<string> art, float pen = Pen)
+        static Texture2D Get(string key, Func<string> art, float pen = Pen, int size = Size)
         {
             Texture2D t;
-            if (!cache.TryGetValue(key, out t) || t == null) cache[key] = t = Draw(art(), pen);
+            if (!cache.TryGetValue(key, out t) || t == null) cache[key] = t = Draw(art(), pen, size);
             return t;
         }
 
-        static Texture2D Draw(string art, float pen)
+        static Texture2D Draw(string art, float pen, int Size)
         {
             var a = new List<Vector2>(); var b = new List<Vector2>();
             foreach (var part in art.Split(';'))
@@ -123,7 +130,7 @@ namespace Relab
                 }
             }
             // distância de cada ponto até a linha mais próxima; a borda some aos poucos e não fica serrilhada
-            const float k = 100f / Size; int reach = (int)(pen / k) + 3; var best = new float[Size * Size];
+            float k = 100f / Size; int reach = (int)(pen / k) + 3; var best = new float[Size * Size];
             for (int n = 0; n < best.Length; n++) best[n] = 1e9f;
             for (int n = 0; n < a.Count; n++)
             {

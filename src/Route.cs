@@ -14,7 +14,7 @@ namespace Relab
     }
     class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, weakest = 1, first = 1, flow = double.MaxValue; public Stop slow; // "flow" = Mits/s que os satélites do meio aguentam; "slow" = o que aguenta menos
         public int Jumps { get { return stops.Count - 1; } }
-        // Se o satélite do caminho principal não dá conta, parte dos pacotes vai por estes outros caminhos
+        // Os outros caminhos, quando a pessoa ligou mais de um satélite
         public readonly List<Route> also = new List<Route>();
         public double Flow { get { double f = flow; foreach (var r in also) f += Math.Min(r.flow, 1e9); return f; } }
         public IEnumerable<Route> All { get { yield return this; foreach (var r in also) yield return r; } }
@@ -33,12 +33,16 @@ namespace Relab
 
         public static CommNode Node(Vessel v) { return v == null || v.Connection == null ? null : v.Connection.Comm; }
 
-        // O melhor caminho e, se os satélites dele forem o gargalo, mais um ou dois por satélites diferentes, até alcançar a antena de quem envia
-        public static Route Split(Vessel from, Vessel to, Route main, double rate)
+        // "on" nulo: o caminho mais forte, um só. Com satélites escolhidos: só eles, e se houver mais de um caminho separado, até três ao mesmo tempo.
+        public static Route Pick(Vessel from, Vessel to, HashSet<Guid> on)
         {
-            if (main == null || main.also.Count > 0) return main;
-            var used = new HashSet<CommNode>();
-            for (var r = main; main.also.Count < 2 && main.Flow < rate * Pass(main.first); )
+            if (on == null) return new Signals(from).To(to);
+            var skip = new HashSet<CommNode>(); var ground = new HashSet<CommNode>(); var ours = new HashSet<CommNode>();
+            foreach (var v in FlightGlobals.Vessels) { var n = Node(v); if (n == null) continue; ours.Add(n); if (v != from && v != to && !on.Contains(v.id)) skip.Add(n); }
+            if (CommNetNetwork.Instance != null && CommNetNetwork.Instance.CommNet != null) foreach (var l in CommNetNetwork.Instance.CommNet.Links) { if (!ours.Contains(l.a)) ground.Add(l.a); if (!ours.Contains(l.b)) ground.Add(l.b); }
+            var used = new HashSet<CommNode>(skip); used.UnionWith(ground);
+            var main = new Signals(from, used).To(to); if (main == null) return new Signals(from, skip).To(to); // sem satélite que sirva, vale passar pelas antenas de Kerbin
+            for (var r = main; main.also.Count < 2; )
             {
                 for (int n = 1; n < r.Jumps; n++) used.Add(r.stops[n].node);
                 r = new Signals(from, used).To(to); if (r == null || r.Jumps < 2 || r.signal < 0.05) break;

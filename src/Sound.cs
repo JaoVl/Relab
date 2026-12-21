@@ -23,7 +23,7 @@ namespace Relab
             int k = (int)tone; if (Time.unscaledTime - last[k] < 0.08f && last[k] > 0) return;
             last[k] = Time.unscaledTime; if (clips[k] == null) clips[k] = Make(Notes[k]);
             if (source == null) { source = new GameObject("RelabSom").AddComponent<AudioSource>(); source.spatialBlend = 0; source.playOnAwake = false; source.bypassEffects = source.bypassReverbZones = true; }
-            source.PlayOneShot(clips[k], 0.06f * strength * GameSettings.UI_VOLUME); Played++;
+            source.PlayOneShot(clips[k], 0.02f * strength * GameSettings.UI_VOLUME); Played++;
         }
         static AudioClip Make(float[] notes)
         {

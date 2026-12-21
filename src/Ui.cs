@@ -59,13 +59,6 @@ namespace Relab
             var i = Node("desenho", p, x, y, size, size, typeof(RawImage)).GetComponent<RawImage>(); i.texture = t; i.enabled = t != null; i.raycastTarget = false;
             return i;
         }
-        // Os quatro quadros de números, em duas linhas
-        public static TextMeshProUGUI Card4(Transform p, int n, string label)
-        {
-            var b = Round(p, 453 + n % 2 * 322, n < 2 ? -260 : -380, 310, 108, Card, false).transform;
-            Txt(b, 0, 24, 290, 28, 18, Dim, label);
-            return Txt(b, 0, -14, 290, 42, 28, Bright, "");
-        }
         public static Image Ring(Transform p, float x, float y, float size, Color c)
         {
             Box(p, x, y, size, size, Track).sprite = RingSprite();
@@ -115,7 +108,7 @@ namespace Relab
         public Dial(Transform p, float x, Color c, string label)
         {
             ring = Ui.Ring(p, x, -354, 296, c); Ui.Txt(p, x, -302, 210, 24, 17, Ui.Dim, label);
-            big = Ui.Txt(p, x, -350, 240, 60, 52, Ui.Bright, ""); small = Ui.Txt(p, x, -400, 210, 24, 17, Ui.Dim, "");
+            big = Ui.Lcd(Ui.Txt(p, x, -350, 240, 66, 62, Ui.Bright, "")); small = Ui.Txt(p, x, -400, 210, 24, 17, Ui.Dim, "");
         }
         public void Set(float part, string number, string below) { ring.fillAmount = part; big.text = number; small.text = below; }
     }

@@ -13,7 +13,7 @@ namespace Relab
         public string Read(LabInfo i)
         {
             lab = i == null || i.conv == null ? null : LabWriter.Lab(i);
-            var items = lab == null ? new List<CargoItem>() : CargoItem.On(lab.vessel);
+            var items = lab == null || !lab.vessel.loaded ? new List<CargoItem>() : CargoItem.On(lab.vessel);
             string k = lab == null ? "" : lab.part.flightID + string.Join("|", items.Select(x => x.key).ToArray()) + "/" + lab.ExperimentData.Count; if (k == key) return key;
             key = k; all.Clear(); var seen = new HashSet<string>(); if (lab != null) foreach (var s in lab.ExperimentData) seen.Add(s);
             foreach (var x in items) { var e = new Entry { item = x, worth = Worth(x.data), studied = !seen.Add(x.data.subjectID) }; e.on = !e.studied && marked.Contains(x.key); all.Add(e); }
@@ -47,7 +47,7 @@ namespace Relab
             {
                 e.item.data.labValue = e.worth; if (!lab.IsStorable(e.item.data)) continue;
                 lab.StartCoroutine(lab.ProcessData(e.item.data, null)); if (!lab.ExperimentData.Contains(e.item.data.subjectID)) continue;
-                e.item.box.DumpData(e.item.data); marked.Remove(e.item.key); Text.Log("virou dado: " + e.item.data.subjectID + " +" + e.worth);
+                e.item.Remove(); marked.Remove(e.item.key); Text.Log("virou dado: " + e.item.data.subjectID + " +" + e.worth);
             }
             key = null;
         }

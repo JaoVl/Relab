@@ -20,7 +20,7 @@ namespace Relab
         public ListPanel(Transform parent, float x, float y, float h)
         {
             var panel = root = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; height = h - 80;
-            title = Ui.Txt(panel, -90, h / 2 - 34, 340, 36, 26, Ui.Bright, "", TextAlignmentOptions.Left);
+            title = Ui.Lcd(Ui.Txt(panel, -90, h / 2 - 34, 340, 40, 31, Ui.Bright, "", TextAlignmentOptions.Left));
             count = Ui.Txt(panel, 130, h / 2 - 34, 260, 30, 17, Ui.Dim, "", TextAlignmentOptions.Right);
             var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>();
             content = Ui.Node("content", view.transform, 0, 0, 536, height);
@@ -44,7 +44,7 @@ namespace Relab
             r.bar = Ui.Box(hole.transform, 0, 0, W, RowH, Ui.Lime); r.bar.raycastTarget = false; r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2, 0);
             r.edge = Ui.Round(r.rt, 0, 0, W, RowH, White, true);
             r.icon = Ui.Drawing(r.rt, -W / 2 + 48, 0, 60, icon); r.side = Ui.Drawing(r.rt, W / 2 - 46, 0, 56, side);
-            r.title = Ui.Txt(r.rt, 2, 23, 336, 28, 20, White, name, TextAlignmentOptions.Left);
+            r.title = Ui.Lcd(Ui.Txt(r.rt, 2, 23, 336, 30, 24, White, name, TextAlignmentOptions.Left)); r.title.enableAutoSizing = true; r.title.fontSizeMin = 17; r.title.fontSizeMax = 24;
             r.place = Ui.Txt(r.rt, 2, -2, 336, 24, 16, White, place, TextAlignmentOptions.Left);
             r.state = Ui.Txt(r.rt, 2, -25, 336, 22, 15, White, "", TextAlignmentOptions.Left);
             return r;

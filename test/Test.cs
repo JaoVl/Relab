@@ -79,6 +79,8 @@ public class RelabTest : MonoBehaviour
     {
         yield return W(4); Shot("00_menu"); yield return W(0.5f);
         foreach (var x in FindObjectsOfType<TMPro.TMP_Text>()) if (x.isActiveAndEnabled) T("FONTE \"" + x.text.Replace("\n", " ") + "\" " + x.font.name + " mat=" + x.fontSharedMaterial.name + " shader=" + x.fontSharedMaterial.shader.name + " cor=" + x.color + " face=" + x.fontSharedMaterial.GetColor("_FaceColor") + " tam=" + x.fontSize);
+        try { M(FindObjectOfType<KSPAssets.KSPedia.KSPediaSpawner>(), "ShowKSPedia", ""); } catch (System.Exception x) { T("abrir manual sem botao: " + x.GetType().Name); } yield return W(6); Shot("m0_manual"); yield return W(0.4f);
+        { var kp = KSPAssets.KSPedia.KSPediaController.Instance; T("MANUAL " + (kp != null)); foreach (var x in new[] { "RelabRelay", "RelabLab" }) { T("MANUAL " + x + " " + kp.ShowScreen(x)); yield return W(1.5f); Shot("m_" + x); yield return W(0.4f); } try { KSPAssets.KSPedia.KSPediaSpawner.Hide(); } catch (System.Exception) { Destroy(kp.gameObject); } yield return W(1); }
         HighLogic.SaveFolder = "RelabTeste";
         var gp = GameParameters.GetDefaultParameters(Game.Modes.SCIENCE_SANDBOX, GameParameters.Preset.Easy);
         var game = GamePersistence.CreateNewGame("RelabTeste", Game.Modes.SCIENCE_SANDBOX, gp, "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.VAB);
@@ -92,7 +94,19 @@ public class RelabTest : MonoBehaviour
         SpawnReal("Destroco Velho", 800000, new[] { "batteryBank" }, new float[] { 0 }, 1, 1); FlightGlobals.Vessels.First(x => x.vesselName == "Destroco Velho").vesselType = VesselType.Debris;
         foreach (var x in FlightGlobals.Vessels) if (x.vesselName.StartsWith("Geo")) x.vesselType = VesselType.Relay;
         SpawnReal("Nave Duna", 300000, full, ang, 2, 0.3, "Duna"); foreach (var o in new[] { "Duna" }) for (int k = 0; k < 2; k++) { SpawnReal("Forte " + o + " " + (k + 1), 5000000 - (o == "Duna" ? 2500000 : 0), new[] { "probeCoreOcto2.v2", "batteryBank", "RelayAntenna100", "largeSolarPanel" }, new float[] { 0, 0, 90, 0 }, 1, 1 + k * Math.PI, o); FlightGlobals.Vessels.Last().vesselType = VesselType.Relay; }
-        yield return W(2); RelabAddon.Instance.Open(); yield return W(1); Call("Tab", 1); yield return W(1); Shot("0_centro_relay"); yield return W(0.5f); Call("Tab", 0); RelabAddon.Instance.StopOrClose();
+        yield return W(1); GamePersistence.SaveGame("persistent", "RelabTeste", SaveMode.OVERWRITE); HighLogic.CurrentGame = GamePersistence.LoadGame("persistent", "RelabTeste", true, false); HighLogic.CurrentGame.Start(); yield return W(1);
+        while (HighLogic.LoadedScene != GameScenes.SPACECENTER || RelabAddon.Instance == null) yield return null; yield return W(6);
+        RelabAddon.Instance.Open(); yield return W(1); Call("Tab", 1); yield return W(1); Shot("0_centro_relay"); yield return W(0.5f);
+        {
+            var a = V("Estacao Longe"); var b = V("Lab Baixo 71 km"); var mod = a.protoVessel.protoPartSnapshots.SelectMany(p => p.modules).First(m => m.moduleName == "ModuleScienceContainer");
+            foreach (var id in new[] { "mysteryGoo@MunInSpaceLow", "evaReport@MunSrfLandedHighlands", "surfaceSample@DunaSrfLandedLowlands" }) new ScienceData(20, 1, 0, id, "teste " + id, false, 0).Save(mod.moduleValues.AddNode("ScienceData"));
+            var rp = F(Scr(), "relay"); M(rp, "Open", 2); yield return W(1); Shot("s0_quem"); yield return W(0.4f); M(rp, "From", a); yield return W(0.5f); M(rp, "Aim", b); yield return W(2.5f); Shot("s1_previa"); yield return W(0.4f);
+            int a0 = Count(a), b1 = Count(b); System.Func<Vessel, double> ec = v => v.protoVessel.protoPartSnapshots.SelectMany(p => p.resources).Where(r => r.resourceName == "ElectricCharge").Sum(r => r.amount); double c0 = ec(a);
+            M(rp, "Send"); var sj = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("s2_envio"); yield return W(0.6f); Shot("s2b_envio"); for (float w = 0; w < 40 && sj != null && sj.Running; w += Time.unscaledDeltaTime) yield return null; yield return W(0.5f); Shot("s3_fim"); yield return W(0.4f);
+            GamePersistence.SaveGame("persistent", "RelabTeste", SaveMode.OVERWRITE); var kept = HighLogic.CurrentGame.flightState.protoVessels.First(x => x.vesselName == "Estacao Longe").protoPartSnapshots;
+            T("CENTRO carregadas=" + a.loaded + "/" + b.loaded + " " + (sj == null ? "nao enviou" : sj.Result + " " + sj.Phase + " feitos=" + sj.Done) + " aqui " + a0 + "->" + Count(a) + " la " + b1 + "->" + Count(b) + " EC " + c0.ToString("F0") + "->" + ec(a).ToString("F0") + " salvo=" + kept.SelectMany(p => p.resources).Where(r => r.resourceName == "ElectricCharge").Sum(r => r.amount).ToString("F0") + "/" + kept.SelectMany(p => p.modules).Sum(m => m.moduleValues.GetNodes("ScienceData").Length));
+        }
+        Call("Tab", 0); yield return W(1.5f); Shot("s4_lab"); yield return W(0.4f); RelabAddon.Instance.StopOrClose();
         GamePersistence.SaveGame("persistent", "RelabTeste", SaveMode.OVERWRITE);
         bool speed = System.IO.File.Exists(KSPUtil.ApplicationRootPath + "GameData/RelabTest/veloz.txt"); // so o warp
         bool quick = System.IO.File.Exists(KSPUtil.ApplicationRootPath + "GameData/RelabTest/curto.txt"); // rodada curta: so Relay
@@ -107,7 +121,7 @@ public class RelabTest : MonoBehaviour
             foreach (var id in new[] { "mysteryGoo@KerbinSrfLandedLaunchPad", "crewReport@KerbinSrfLandedLaunchPad", "temperatureScan@KerbinSrfLandedLaunchPad" }) pod.AddData(new ScienceData(10, 1, 0, id, "teste", false, 0));
             RelabAddon.Instance.Open(); Call("Tab", 1); yield return W(1.5f); var pp = F(Scr(), "relay"); var to = V("Lab Baixo 71 km"); M(pp, "Aim", to); yield return W(2.5f); Shot("k1_previa"); yield return W(0.4f);
             var kr = F(pp, "route"); T("KSC rota " + (kr == null ? "nenhuma" : string.Join(" > ", ((System.Collections.IEnumerable)F(kr, "stops")).Cast<object>().Select(x => (string)x.GetType().GetProperty("Name").GetValue(x, null)).ToArray())));
-            M(pp, "Send"); var kj = RelabAddon.Instance.Relay; yield return W(1.6f); Shot("k2_envio"); for (float w = 0; w < 40 && kj != null && kj.Running; w += Time.unscaledDeltaTime) yield return null;
+            M(pp, "Send"); var kj = RelabAddon.Instance.Relay; yield return W(1.6f); Shot("k2_envio"); yield return W(0.5f); Shot("k3_envio"); yield return W(0.5f); Shot("k4_envio"); for (float w = 0; w < 40 && kj != null && kj.Running; w += Time.unscaledDeltaTime) yield return null;
             T("KSC " + (kj == null ? "nao enviou" : kj.Result + " feitos=" + kj.Done) + " aqui=" + pod.GetScienceCount() + " la=" + Count(to)); RelabAddon.Instance.StopOrClose();
         }
         }
@@ -127,6 +141,12 @@ public class RelabTest : MonoBehaviour
             foreach (var x in new[] { 88f, -88f, 0f }) { fp.SetValue(mp, x); yield return W(0.3f); Shot("t_angulo" + x); yield return W(0.4f); } fp.SetValue(mp, old);
         }
         var rt = F(pg, "route"); T("ROTA " + (rt == null ? "nenhuma" : F(rt, "signal") + " vazao=" + F(rt, "flow") + " total=" + rt.GetType().GetProperty("Flow").GetValue(rt, null) + " caminhos=" + (1 + ((System.Collections.ICollection)F(rt, "also")).Count) + " fraco=" + F(rt, "weakest") + " bonus=" + rt.GetType().GetProperty("Bonus").GetValue(rt, null) + " " + string.Join(" > ", ((System.Collections.IEnumerable)F(rt, "stops")).Cast<object>().Select(x => (string)x.GetType().GetProperty("Name").GetValue(x, null)).ToArray())));
+        foreach (var pair in new[] { "Geo 3", "Geo 1", "Geo 3", "Geo 2", "" })
+        {
+            if (pair != "") { var hot = (System.Collections.IList)F(F(pg, "map"), "hot"); T("CLICAVEIS " + hot.Count); M(pg, "Toggle", V(pair)); } else { ((UnityEngine.UI.Button)F(pg, "auto")).onClick.Invoke(); M(pg, "Toggle", V("Geo 3")); }
+            yield return W(1.5f); var rr = F(pg, "route"); T("ESCOLHA " + pair + " -> " + (rr == null ? "nenhuma" : string.Join(" + ", ((System.Collections.IEnumerable)rr.GetType().GetProperty("All").GetValue(rr, null)).Cast<object>().Select(o => string.Join(">", ((System.Collections.IEnumerable)F(o, "stops")).Cast<object>().Select(x => (string)x.GetType().GetProperty("Name").GetValue(x, null)).ToArray())).ToArray()) + " total=" + rr.GetType().GetProperty("Flow").GetValue(rr, null)));
+            Shot("3c_escolha_" + pair.Replace(" ", "")); yield return W(0.4f);
+        }
         T("REDE " + CommNet.CommNetScenario.CommNetEnabled);
         foreach (var sp in ship.FindPartModulesImplementing<ModuleDeployableSolarPanel>()) { sp.isEnabled = false; sp.enabled = false; }
         double b0 = Energy()[0]; yield return W(2); T("GASTO sem enviar em 2s: " + (b0 - Energy()[0]).ToString("F1"));

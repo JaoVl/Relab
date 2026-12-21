@@ -38,7 +38,7 @@ namespace Relab
                 var clear = s.c; clear.a = 0; int i = vh.currentVertCount;
                 if (s.a == s.b) // ponto redondo
                 {
-                    const int N = 20; vh.AddVert(s.a, s.c, Vector2.zero);
+                    int N = Mathf.Clamp((int)(s.w * 0.8f), 20, 120); vh.AddVert(s.a, s.c, Vector2.zero);
                     for (int n = 0; n < N; n++)
                     {
                         float g = n * Mathf.PI * 2 / N; var dir = new Vector2(Mathf.Cos(g), Mathf.Sin(g)); int p = i + 1 + n * 2, q = i + 1 + (n + 1) % N * 2;
@@ -58,7 +58,7 @@ namespace Relab
 
     // Mapa pequeno: uma câmera própria olha os planetas em escala. Arrastar gira, a roda do mouse aproxima.
     // Na aba Relay ele segue a nave, enquadra as duas quando há destino e desenha o caminho do sinal.
-    class MapPanel : MonoBehaviour, IDragHandler, IScrollHandler
+    class MapPanel : MonoBehaviour, IDragHandler, IScrollHandler, IPointerClickHandler
     {
         const float Tan = 0.364f; // metade da altura da imagem, por unidade de distância
         RectTransform rt; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, destName, bodyName, otherName;
@@ -190,8 +190,24 @@ namespace Relab
             if (b == null || b.scaledBody == null || solid.Contains(b)) return;
             solid.Add(b); if (!globes.Exists(g => g.body == b)) globes.Add(new Globe(b)); dirty = true;
         }
-        public void Flow(bool moving, bool active) { flowing = moving; if (active && !sending) for (int n = 0; n < 3; n++) { flows[n] = -n * 0.22f; befores[n] = -1; } sending = active; }
+        public void Flow(bool moving, bool active) { flowing = moving; if (active && !sending) for (int n = 0; n < 3; n++) { flows[n] = 0; befores[n] = -1; } sending = active; }
         public void OnDrag(PointerEventData e) { gliding = false; touched = true; yaw += e.delta.x * 0.3f; pitch = Mathf.Clamp(pitch - e.delta.y * 0.3f, -88, 88); dirty = true; }
+        // Satélites que dá para ligar e desligar com um clique, e onde estão na tela
+        public Action<Vessel> clicked; public HashSet<Guid> on; readonly List<Vessel> hot = new List<Vessel>(); readonly List<Vector2> hotAt = new List<Vector2>(); Vessel over;
+        bool Pickable { get { return clicked != null && follow && dest != null && !choosing && !sending; } }
+        Vessel Under(Vector2 screen)
+        {
+            Vector2 p; if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, null, out p)) return null;
+            Vessel best = null; float near = 26; for (int n = 0; n < hot.Count; n++) { float d = Mathf.Min((hotAt[n] - p).magnitude, (hotAt[n] - new Vector2(0, 18) - p).magnitude); if (d < near) { near = d; best = hot[n]; } }
+            return best;
+        }
+        public void OnPointerClick(PointerEventData e) { if (e.dragging || !Pickable) return; var v = Under(e.position); if (v != null) clicked(v); }
+        // Bolinha com anel: laranja quando ligado, cinza quando desligado, clara com o mouse em cima
+        void Knob(Vessel v, Vector2 p, bool lit)
+        {
+            hot.Add(v); hotAt.Add(p); var c = v == over ? Ui.Bright : lit ? Ui.Orange : Ui.Dim;
+            lines.Dot(p, 10, c); lines.Dot(p, 8, Color.black); lines.Dot(p, 4.5f, lit ? Ui.Orange : c);
+        }
         public void OnScroll(PointerEventData e) { gliding = false; touched = true; dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, e.scrollDelta.y), minDist, maxDist); dirty = true; }
 
         void Glide()
@@ -209,6 +225,7 @@ namespace Relab
         Quaternion shotLook; Vector3 shotEye;
         void LateUpdate()
         {
+            over = Pickable ? Under(Input.mousePosition) : null; hot.Clear(); hotAt.Clear();
             lines.Clear(); foreach (var t in stopNames) t.enabled = false;
             if (dest == null) destName.enabled = false; otherName.enabled = false;
             if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; lines.SetVerticesDirty(); return; }
@@ -250,7 +267,7 @@ namespace Relab
                 var w = dest.mainBody; Vector2 q; if (w != body && !near.Contains(w) && Visible(Where(w) - new Vector3d(0, Rad(w) * 1.12, 0), out q)) { otherName.enabled = true; otherName.text = w.displayName.LocalizeRemoveGender(); otherName.rectTransform.anchoredPosition = q - new Vector2(0, 12); }
             }
             if (!vessel.LandedOrSplashed) { var c = Ui.Lime; if (follow) c.a = 0.5f * faint; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
-            names = 0; if (route != null && dest != null) { int lane = 0; foreach (var r in route.All) Path(r, lane++); }
+            names = 0; if (route != null && dest != null) { int lane = 0; lap = 0; foreach (var r in route.All) lap = Mathf.Max(lap, Lap(r)); foreach (var r in route.All) Path(r, lane++); }
             Satellites();
             Mark(shipName, Rel(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() : vessel.orbit.getPositionAtUT(ShownTime())), Ui.Lime);
             if (dest != null)
@@ -280,9 +297,9 @@ namespace Relab
             {
                 if (v == null || v == vessel || v == dest || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
                 Vector2 p; if (used >= 24 || !Visible(Rel(v.GetWorldPos3D()), out p)) continue;
-                if (relayNames.Count == used) relayNames.Add(Ui.Txt(rt, 0, 0, 260, 20, 14, Ui.Dim, ""));
+                if (relayNames.Count == used) relayNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 320, 28, 20, Ui.Dim, "")));
                 var t = relayNames[used++]; t.enabled = true; t.text = v.GetDisplayName(); t.rectTransform.anchoredPosition = p - new Vector2(0, 16);
-                lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim);
+                if (Pickable) { t.color = v == over ? Ui.Bright : Ui.Dim; Knob(v, p, on != null && on.Contains(v.id)); } else { t.color = Ui.Dim; lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim); }
             }
             for (int n = used; n < relayNames.Count; n++) relayNames[n].enabled = false;
         }
@@ -327,22 +344,24 @@ namespace Relab
         {
             run.Add(pts.Count == 0 ? 0 : run[run.Count - 1] + (hidden ? 0 : (p - pts[pts.Count - 1]).magnitude)); pts.Add(p); dim.Add(hidden); par.Add((float)share);
         }
+        // Um trecho curtinho, como da plataforma até a antena do KSC, passa num instante
+        static double Share(double leap, double longest) { return leap < longest * 0.03 ? leap : Math.Max(leap, longest * 0.3); }
         double Leap(Route r, int h) { return (Rel(r.stops[h + 1].Position) - Rel(r.stops[h].Position)).magnitude; }
         void Path(Route route, int lane)
         {
             pts.Clear(); run.Clear(); dim.Clear(); par.Clear(); touch.Clear(); touch.Add(0); const int N = 48; var up = new Vector3d(0, 1, 0); // o arco sobe sempre para o norte: a forma não muda com a câmera, e de cima ele é uma reta
             // tempo de cada trecho: pela distância, com um mínimo para os curtos
             double longest = 0, all = 0, done = 0; for (int h = 0; h < route.Jumps; h++) longest = Math.Max(longest, Leap(route, h));
-            for (int h = 0; h < route.Jumps; h++) all += Math.Max(Leap(route, h), longest * 0.3);
+            for (int h = 0; h < route.Jumps; h++) all += Share(Leap(route, h), longest);
             if (all <= 0) return;
             for (int h = 0; h < route.Jumps; h++)
             {
                 if (route.stops[h].vessel == null && route.stops[h].node == null) return;
                 Vector3d a = Rel(route.stops[h].Position), b = Rel(route.stops[h + 1].Position), d = b - a, mid = (a + b) / 2;
-                double share = Math.Max(Leap(route, h), longest * 0.3) / all; var bend = up; double dd = d.sqrMagnitude; if (dd < 1) { done += share; touch.Add((float)done); continue; }
+                double share = Share(Leap(route, h), longest) / all; var bend = up; double dd = d.sqrMagnitude; if (dd < 1) { done += share; touch.Add((float)done); continue; }
                 bend -= d * (Vector3d.Dot(bend, d) / dd); if (bend.magnitude < 0.05) bend = new Vector3d(1, 0, 0) - d * (d.x / dd); bend = bend.normalized * Math.Sqrt(dd) * 0.22;
                 // perto do chão a reta corta o planeta: levanta o arco para passar por cima dele
-                for (int s = 0; s < spots.Count; s++) { var o = mid - spots[s]; double high = o.magnitude; if (high > 1 && high < radii[s] * 1.2) bend = o / high * Math.Max(Math.Sqrt(dd) * 0.1, radii[s] * 1.25 - high); }
+                for (int s = 0; s < spots.Count; s++) { var o = mid - spots[s]; double high = o.magnitude; if (high > 1 && high < radii[s] * 1.2) bend = o / high * Math.Min(Math.Sqrt(dd) * 0.6, Math.Max(Math.Sqrt(dd) * 0.1, radii[s] * 1.25 - high)); }
                 shape = Shape.Arc; from = a; way = d; rise = bend; bool was = true;
                 for (int n = h == 0 ? 0 : 1; n <= N; n++)
                 {
@@ -352,27 +371,28 @@ namespace Relab
                     Add(p, done + share * t, hidden && was); was = hidden;
                 }
                 if (h > 0) Label(++names, route.stops[h]);
-                done += share; touch.Add((float)done);
+                done += share; if (Leap(route, h) >= longest * 0.03) touch.Add((float)done);
             }
             float len = pts.Count < 2 ? 0 : run[run.Count - 1]; if (len < 1) return;
-            if (!sending) Dashes(len); else
-            {
-                double way = 0; for (int h = 0; h < route.Jumps; h++) way += (route.stops[h + 1].Position - route.stops[h].Position).magnitude;
-                Comet(lane, 1.8f + 0.7f * Mathf.Log10(1 + (float)(way / 1e6)));
-            }
+            if (!sending) Dashes(len); else Comet(lane);
         }
+        // O tempo da volta vem da distância real, suavizada: perto 2 s, Mun 2,6 s, Duna 5 s. Vale o caminho mais longo, para os cometas saírem e chegarem juntos.
+        float lap;
+        static float Lap(Route r) { double way = 0; for (int h = 0; h < r.Jumps; h++) way += (r.stops[h + 1].Position - r.stops[h].Position).magnitude; return 1.8f + 0.7f * Mathf.Log10(1 + (float)(way / 1e6)); }
         Vector3d Bow(Vector3d a, Vector3d d, Vector3d bend, double t)
         {
             var p = a + d * t + bend * (4 * t * (1 - t)); if (t <= 0 || t >= 1) return p;
             // o arco nunca entra no chão: passa rente por cima
-            for (int s = 0; s < spots.Count; s++) { var o = p - spots[s]; double high = o.magnitude, least = radii[s] * 1.03; if (high < least && high > 1) p = spots[s] + o * (least / high); }
+            double lift = 4 * t * (1 - t), long_ = d.magnitude; // nas pontas ele encosta no chão, sem degrau
+            for (int s = 0; s < spots.Count; s++) { var o = p - spots[s]; double high = o.magnitude, least = radii[s] * (1 + 0.03 * lift * Math.Min(1, long_ / (radii[s] * 0.5))); if (high < least && high > 1) p = spots[s] + o * (least / high); }
             return p;
         }
         void Label(int n, Stop p)
         {
-            while (stopNames.Count < n) stopNames.Add(Ui.Txt(rt, 0, 0, 320, 22, 16, Ui.Bright, ""));
+            while (stopNames.Count < n) stopNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 400, 30, 23, Ui.Bright, "")));
             Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at); if (!t.enabled) return;
-            lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
+            if (Pickable && p.vessel != null) Knob(p.vessel, at, true); else { lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); }
+            t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
         }
         bool Outside(Vector2 a, Vector2 b) { var h = size / 2; return (a.x < -h.x && b.x < -h.x) || (a.x > h.x && b.x > h.x) || (a.y < -h.y && b.y < -h.y) || (a.y > h.y && b.y > h.y); }
         void Dashes(float len)
@@ -386,15 +406,14 @@ namespace Relab
                     lines.Line(Vector2.Lerp(pts[n - 1], pts[n], (a - run[n - 1]) / w), Vector2.Lerp(pts[n - 1], pts[n], (b - run[n - 1]) / w), c, 3);
                 }
         }
-        // O tempo da volta vem da distância real, suavizada: perto 2 s, Mun 2,6 s, Duna 5 s. A câmera não muda nada.
-        void Comet(int lane, float lap)
+        void Comet(int lane)
         {
             const float tail = 0.32f;
             if (flowing) flows[lane] += Time.unscaledDeltaTime / lap;
             for (int n = 1; n < pts.Count; n++) { if (dim[n]) continue; var c = Ui.Orange; c.a = 0.6f; lines.Line(pts[n - 1], pts[n], c, 2.5f); }
             if (!flowing || flows[lane] < 0) return;
             float head = flows[lane] % (1 + tail), before = befores[lane]; if (head < before) before = -1;
-            for (int n = 0; n < touch.Count; n++) if (touch[n] > before && touch[n] <= head) Sound.Play(n == 0 ? Tone.Send : n == touch.Count - 1 ? Tone.Arrive : Tone.Hop, lane == 0 ? 1 : 0.5f);
+            if (lane == 0) for (int n = 0; n < touch.Count; n++) if (touch[n] > before && touch[n] <= head) Sound.Play(n == 0 ? Tone.Send : n == touch.Count - 1 ? Tone.Arrive : Tone.Hop);
             befores[lane] = head; var tip = new Color(1, 0.9f, 0.68f);
             // a cauda clareia e engrossa até a cabeça, em pedaços pequenos para o gradiente ficar liso
             const int parts = 70;

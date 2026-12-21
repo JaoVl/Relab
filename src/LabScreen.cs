@@ -24,7 +24,7 @@ namespace Relab
 
         RelabAddon addon; LabPage lab; RelayPage relay; IPage[] pages;
         readonly Button[] tabs = new Button[2]; readonly RawImage[] tabIcons = new RawImage[2]; readonly TextMeshProUGUI[] tabText = new TextMeshProUGUI[2];
-        TextMeshProUGUI title, phase; Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; bool held, full; float next;
+        TextMeshProUGUI title, phase, science; RawImage atom; Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; bool held, full; float next;
 
         public static LabScreen Open(RelabAddon addon)
         {
@@ -59,7 +59,7 @@ namespace Relab
             {
                 int k = n; tabs[n] = Ui.Btn(win, -611 + n * 172, 486, 162, 52, Ui.Track, () => Tab(k));
                 tabIcons[n] = Ui.Drawing(tabs[n].transform, -48, 0, 34, n == 0 ? Icons.Experiment("mobileMaterialsLab") : Icons.Dish());
-                tabText[n] = Ui.Txt(tabs[n].transform, 24, 0, 96, 36, 21, Ui.Bright, n == 0 ? "Lab" : "Relay", TextAlignmentOptions.Left);
+                tabText[n] = Ui.Lcd(Ui.Txt(tabs[n].transform, 24, 0, 96, 38, 27, Ui.Bright, n == 0 ? "Lab" : "Relay", TextAlignmentOptions.Left));
             }
             var x = Ui.Btn(win, right - 28, 486, 56, 52, Ui.CloseBack, () => addon.Dismiss()); x.colors = Ui.Colors(Ui.CloseBack, Ui.CloseOver, Ui.CloseDown);
             Ui.Drawing(x.transform, 0, 0, 34, Icons.Cross()).color = Ui.CloseMark;
@@ -67,7 +67,8 @@ namespace Relab
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
-            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 920, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 920, 30, 21, Ui.Dim, "");
+            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 950, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 950, 30, 21, Ui.Dim, "");
+            atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Lcd(Ui.Txt(win, -238, 486, 100, 44, 36, Ui.Bright, "", TextAlignmentOptions.Left)); science.enableAutoSizing = true; science.fontSizeMin = 16; science.fontSizeMax = 36;
             Tab(addon.Busy ? 0 : tab);
         }
         public void Tab(int n)
@@ -91,7 +92,8 @@ namespace Relab
             if (addon == null || pages == null) return;
             var page = pages[tab]; bool busy = addon.Busy;
             if (Time.unscaledTime >= next) { next = Time.unscaledTime + 1; page.Read(); }
-            page.Update(title, phase); tabs[1].interactable = !busy;
+            page.Update(title, phase); var rd = ResearchAndDevelopment.Instance; atom.enabled = science.enabled = rd != null; if (rd != null) science.text = rd.Science.ToString("N0"); // total de ciência do jogador
+            tabs[1].interactable = !busy;
             // no warp o jogo piscaria atrás da janela: escurece o fundo; fora dele o jogo fica livre em volta
             if (!full) { var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); }
             shade.raycastTarget = busy || full;

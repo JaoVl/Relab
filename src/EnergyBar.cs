@@ -21,8 +21,8 @@ namespace Relab
             Ui.Round(b, 0, 0, w - 14, 52, Ui.Back, false);
             fill = Ui.Round(b, 0, 0, width, 38, Ui.Green, false); fill.pixelsPerUnitMultiplier = 1.5f; fill.rectTransform.pivot = new Vector2(0, 0.5f); fill.rectTransform.anchoredPosition = new Vector2(-width / 2, 0);
             Ui.Round(b, 0, 0, w - 14, 52, Ui.Dim, true);
-            Ui.Txt(b, -w / 4, 0, w / 2 - 50, 30, 19, Ui.Bright, Text.L("energy"), TextAlignmentOptions.Left);
-            value = Ui.Txt(b, w / 4, 0, w / 2 - 50, 30, 20, Ui.Bright, "", TextAlignmentOptions.Right);
+            Ui.Lcd(Ui.Txt(b, -w / 4, 0, w / 2 - 50, 34, 26, Ui.Bright, Text.L("energy"), TextAlignmentOptions.Left));
+            value = Ui.Lcd(Ui.Txt(b, w / 4, 0, w / 2 - 50, 34, 27, Ui.Bright, "", TextAlignmentOptions.Right));
         }
         public void Update(Vessel v)
         {

@@ -8,19 +8,55 @@ namespace Relab
     class CargoItem
     {
         public string key; public IScienceDataContainer box; public ScienceData data; public Experiment info; public bool sent;
-        public bool Exists { get { var m = box as PartModule; return m != null && m.vessel != null && box.GetData().Contains(data); } }
+        ProtoPartSnapshot part; ProtoPartModuleSnapshot store; ConfigNode node; // só em nave distante
+        public bool Exists { get { if (node != null) return store.moduleValues.GetNodes(node.name).Contains(node); var m = box as PartModule; return m != null && m.vessel != null && box.GetData().Contains(data); } }
+        public bool Same(CargoItem o) { return o == this || (node != null ? node == o.node : data == o.data); }
 
         public static List<CargoItem> On(Vessel v)
         {
-            var r = new List<CargoItem>(); if (v == null || !v.loaded) return r;
+            var r = new List<CargoItem>(); if (v == null) return r;
+            if (!v.loaded)
+            {
+                if (v.protoVessel != null) foreach (var p in v.protoVessel.protoPartSnapshots) for (int m = 0; m < p.modules.Count; m++)
+                    foreach (var kind in new[] { "ScienceData", "CommsData" }) foreach (var n in p.modules[m].moduleValues.GetNodes(kind))
+                        if (!string.IsNullOrEmpty(n.GetValue("subjectID"))) Add(r, p.flightID, m, new CargoItem { part = p, store = p.modules[m], node = n, data = new ScienceData(n) });
+                return r;
+            }
             foreach (var b in v.FindPartModulesImplementing<IScienceDataContainer>())
-                foreach (var d in b.GetData())
-                {
-                    if (d == null) continue;
-                    string k = ((PartModule)b).part.flightID + "/" + ((PartModule)b).part.Modules.IndexOf((PartModule)b) + "/" + d.subjectID; int n = r.Count(x => x.key.StartsWith(k + "#", StringComparison.Ordinal));
-                    r.Add(new CargoItem { key = k + "#" + n, box = b, data = d, info = Experiments.Read(d.subjectID) });
-                }
+                foreach (var d in b.GetData()) if (d != null) Add(r, ((PartModule)b).part.flightID, ((PartModule)b).part.Modules.IndexOf((PartModule)b), new CargoItem { box = b, data = d });
             return r;
+        }
+        static void Add(List<CargoItem> r, uint part, int module, CargoItem i)
+        {
+            string k = part + "/" + module + "/" + i.data.subjectID; int n = r.Count(x => x.key.StartsWith(k + "#", StringComparison.Ordinal));
+            i.key = k + "#" + n; i.info = Experiments.Read(i.data.subjectID); r.Add(i);
+        }
+        // Tira o experimento da nave, depois que ele chegou inteiro no destino
+        public void Remove()
+        {
+            if (node == null) { box.DumpData(data); return; }
+            store.moduleValues.RemoveNode(node); if (store.moduleName != "ModuleScienceExperiment") return;
+            // o aparelho volta a funcionar, ou fica usado se só serve uma vez: igual ao jogo
+            var like = part.partInfo == null || part.partInfo.partPrefab == null ? null : part.partInfo.partPrefab.FindModuleImplementing<ModuleScienceExperiment>(); bool spent = like != null && !like.rerunnable;
+            store.moduleValues.SetValue("Deployed", spent.ToString(), true); store.moduleValues.SetValue("Inoperable", spent.ToString(), true);
+        }
+    }
+
+    // A bateria de uma nave, carregada ou distante
+    static class Battery
+    {
+        // Gasta e diz que parte conseguiu, de 0 a 1
+        public static double Draw(Vessel v, IScienceDataTransmitter antenna, double cost)
+        {
+            if (cost <= 1e-9) return 1;
+            if (v.loaded) return ((PartModule)antenna).part.RequestResource(PartResourceLibrary.ElectricityHashcode, cost) / cost;
+            double left = cost;
+            foreach (var p in v.protoVessel.protoPartSnapshots) foreach (var r in p.resources)
+            {
+                if (r.resourceName != "ElectricCharge" || !r.flowState || left <= 0) continue;
+                double take = Math.Min(left, r.amount); r.amount -= take; left -= take;
+            }
+            return 1 - left / cost;
         }
     }
 
