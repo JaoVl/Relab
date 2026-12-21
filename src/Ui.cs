@@ -56,28 +56,28 @@ namespace LabWarp
         }
         static Sprite RoundSprite(float line)
         {
-            const int n = 64; const float R = 18;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false); var px = new Color32[n * n];
+            const int n = 128; const float R = 36; line *= 2; // no dobro do tamanho, para a borda sair lisa
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true); var px = new Color32[n * n];
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
             {
-                var q = new Vector2(Mathf.Abs(x - 31.5f) - (32 - R), Mathf.Abs(y - 31.5f) - (32 - R));
+                var q = new Vector2(Mathf.Abs(x - 63.5f) - (64 - R), Mathf.Abs(y - 63.5f) - (64 - R));
                 float d = R - new Vector2(Mathf.Max(q.x, 0), Mathf.Max(q.y, 0)).magnitude - Mathf.Min(Mathf.Max(q.x, q.y), 0); // distância até a borda, para dentro
                 px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(d) * Mathf.Clamp01(line + 0.5f - d)));
             }
-            t.SetPixels32(px); t.Apply();
-            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(22, 22, 22, 22));
+            t.SetPixels32(px); t.Apply(true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp;
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 200, 0, SpriteMeshType.FullRect, new Vector4(44, 44, 44, 44));
         }
         static Sprite RingSprite()
         {
             if (ring != null) return ring;
             const int n = 512; const float R = 252, r = 222;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false); var px = new Color32[n * n];
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true); var px = new Color32[n * n];
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
             {
                 float d = Mathf.Sqrt((x - 255.5f) * (x - 255.5f) + (y - 255.5f) * (y - 255.5f));
                 px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(R - d) * Mathf.Clamp01(d - r)));
             }
-            t.SetPixels32(px); t.Apply();
+            t.SetPixels32(px); t.Apply(true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp;
             return ring = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
     }

@@ -11,19 +11,33 @@ namespace LabWarp
     class MapLines : MaskableGraphic
     {
         struct Seg { public Vector2 a, b; public Color32 c; public float w; }
+        const float Soft = 1.3f; // largura da borda que some aos poucos
         readonly List<Seg> segs = new List<Seg>();
         public void Clear() { segs.Clear(); }
         public void Line(Vector2 a, Vector2 b, Color c, float w) { segs.Add(new Seg { a = a, b = b, c = c, w = w }); }
-        public void Dot(Vector2 p, float r, Color c) { Line(p - new Vector2(r, 0), p + new Vector2(r, 0), c, r * 2); }
+        public void Dot(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r }); }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
             foreach (var s in segs)
             {
+                var clear = s.c; clear.a = 0; int i = vh.currentVertCount;
+                if (s.a == s.b) // ponto redondo
+                {
+                    const int N = 20; vh.AddVert(s.a, s.c, Vector2.zero);
+                    for (int n = 0; n < N; n++)
+                    {
+                        float g = n * Mathf.PI * 2 / N; var dir = new Vector2(Mathf.Cos(g), Mathf.Sin(g)); int p = i + 1 + n * 2, q = i + 1 + (n + 1) % N * 2;
+                        vh.AddVert(s.a + dir * (s.w - Soft / 2), s.c, Vector2.zero); vh.AddVert(s.a + dir * (s.w + Soft / 2), clear, Vector2.zero);
+                        vh.AddTriangle(i, p, q); vh.AddTriangle(p, p + 1, q + 1); vh.AddTriangle(p, q + 1, q);
+                    }
+                    continue;
+                }
                 var d = s.b - s.a; if (d.sqrMagnitude < 1e-6f) continue;
-                var n = new Vector2(-d.y, d.x).normalized * s.w * 0.5f; int i = vh.currentVertCount;
-                vh.AddVert(s.a - n, s.c, Vector2.zero); vh.AddVert(s.a + n, s.c, Vector2.zero); vh.AddVert(s.b + n, s.c, Vector2.zero); vh.AddVert(s.b - n, s.c, Vector2.zero);
-                vh.AddTriangle(i, i + 1, i + 2); vh.AddTriangle(i, i + 2, i + 3);
+                var side = new Vector2(-d.y, d.x).normalized; float inner = Mathf.Max(0, s.w - Soft) / 2, outer = (s.w + Soft) / 2;
+                foreach (var e in new[] { s.a, s.b })
+                { vh.AddVert(e - side * outer, clear, Vector2.zero); vh.AddVert(e - side * inner, s.c, Vector2.zero); vh.AddVert(e + side * inner, s.c, Vector2.zero); vh.AddVert(e + side * outer, clear, Vector2.zero); }
+                for (int n = 0; n < 3; n++) { vh.AddTriangle(i + n, i + n + 1, i + n + 5); vh.AddTriangle(i + n, i + n + 5, i + n + 4); }
             }
         }
     }
@@ -42,7 +56,7 @@ namespace LabWarp
             var shape = Ui.Round(parent, x, y, w, h, Color.white, false); shape.gameObject.AddComponent<Mask>().showMaskGraphic = false; // recorta com cantos redondos
             var img = Ui.Node("mapa", shape.transform, 0, 0, w, h, typeof(RawImage));
             var m = img.gameObject.AddComponent<MapPanel>(); m.rt = img;
-            m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 4; img.GetComponent<RawImage>().texture = m.tex;
+            m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 8; img.GetComponent<RawImage>().texture = m.tex;
             m.cam = new GameObject("LabWarpMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;
             m.cam.cullingMask = (1 << 9) | (1 << 10); m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(6, 7, 11, 255); m.cam.aspect = w / h;
             m.lamp = m.cam.gameObject.AddComponent<Light>(); m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 0.9f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
