@@ -85,6 +85,13 @@ namespace Relab
         public static Texture2D Box() { return Get("pacote", () => "L 50 92 14 74 14 30 50 10 86 30 86 74 50 92; L 14 74 50 54 86 74; L 50 54 50 10", 4); }
         public static Texture2D Planet(string name) { return Get("p:" + name, () => Find(Planets, name) ?? Invent(name)); }
 
+        // Desenho pronto da pasta Icons: branco com transparência, para receber qualquer cor
+        public static Texture2D File(string name)
+        {
+            Texture2D t; if (cache.TryGetValue("arquivo:" + name, out t) && t != null) return t;
+            var f = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/Icons/" + name + ".png"); if (!System.IO.File.Exists(f)) return null;
+            t = new Texture2D(2, 2, TextureFormat.RGBA32, true); t.LoadImage(System.IO.File.ReadAllBytes(f)); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; return cache["arquivo:" + name] = t;
+        }
         static string Find(string[,] t, string key)
         {
             for (int n = 0; n < t.GetLength(0); n++) if (t[n, 0] == key) return t[n, 1];
