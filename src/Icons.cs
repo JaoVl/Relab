@@ -81,9 +81,9 @@ namespace Relab
             return Get("e:" + key, () => Find(Experiments, key));
         }
         // O mesmo desenho, para aparecer grande: mais pontos e traço mais fino
-        public static Texture2D BigPlanet(string name) { return Get("grande:" + name, () => Find(Planets, name) ?? Invent(name), 0.8f, 512); }
+        public static Texture2D BigPlanet(string name) { return File("planets/" + name) ?? Get("grande:" + name, () => Find(Planets, name) ?? Invent(name), 0.8f, 512); }
         public static Texture2D Box() { return Get("pacote", () => "L 50 92 14 74 14 30 50 10 86 30 86 74 50 92; L 14 74 50 54 86 74; L 50 54 50 10", 4); }
-        public static Texture2D Planet(string name) { return Get("p:" + name, () => Find(Planets, name) ?? Invent(name)); }
+        public static Texture2D Planet(string name) { return File("planets/" + name) ?? Get("p:" + name, () => Find(Planets, name) ?? Invent(name)); }
 
         // Desenho pronto da pasta Icons: branco com transparência, para receber qualquer cor
         public static Texture2D File(string name)

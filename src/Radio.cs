@@ -21,18 +21,19 @@ namespace Relab
     class Radio
     {
         const float W = Ui.RightW, H = 296, GlobeSize = 425, GlobeR = GlobeSize * 0.4f;
-        const float DishW = 404.0f, DishH = 376, Reach = 262; // tamanho da antena no quadro e distância do pé dela até o fim da bola
+        const float DishW = 348.0f, DishH = 376, Reach = 206; // tamanho da antena no quadro e distância do pé dela até o fim da bola
         // A haste e as ondas ficam na linha que vai da antena até o centro do planeta
-        static readonly Vector2 Hub = new Vector2(-585, -178), Globe = new Vector2(500, 170), Aim = (Globe - Hub).normalized, Feed = Hub + Aim * Reach;
+        static readonly Vector2 Hub = new Vector2(-585, -178), Globe = new Vector2(500, 170), Aim = (Globe - Hub).normalized;
         readonly MapLines waves; readonly RawImage planet, dish; readonly TextMeshProUGUI sent, sentOf, signal, hops, speed, time, power, packs;
-        readonly Ease pace = new Ease(1.6f), glow = new Ease(1.2f), lit = new Ease(1.2f); float turn; CelestialBody shown;
+        readonly Ease pace = new Ease(1.6f), glow = new Ease(1.2f), lit = new Ease(1.2f); float turn, clock; CelestialBody shown;
+        Vector2 feed; // ponta da haste, de onde saem as ondas
 
         public Radio(Transform p)
         {
             var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; var b = card.transform; // recorta a antena e o planeta nos cantos
             planet = Ui.Drawing(b, Globe.x, Globe.y, GlobeSize, null);
             waves = Lines(b); waves.rectTransform.sizeDelta = new Vector2(W, H);
-            dish = Ui.Drawing(b, 0, 0, 10, Icons.File("dish")); var rt = dish.rectTransform; rt.sizeDelta = new Vector2(DishW, DishH); rt.anchoredPosition = Hub + Aim * (Reach - DishW / 2); rt.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg);
+            dish = Ui.Drawing(b, 0, 0, 10, Icons.File("dish")); var rt = dish.rectTransform; rt.sizeDelta = new Vector2(DishW, DishH); Tilt(0);
             Ui.Txt(b, -500, 124, 220, 24, 17, Ui.Dim, Text.L("rlData"), TextAlignmentOptions.Left); sent = Number(b, -555, 88, 110, 48); sentOf = Ui.Txt(b, -395, 124, 180, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
             Ui.Txt(b, -230, 124, 160, 24, 17, Ui.Dim, Text.L("rlSignal"), TextAlignmentOptions.Left); signal = Number(b, -255, 88, 110, 48); hops = Ui.Txt(b, -125, 124, 260, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
             speed = Number(b, 214, -80, 160, 34); time = Sign(b, Icons.Clock(), 318, -80, 90); power = Sign(b, Icons.Bolt(), 448, -80, 62); packs = Sign(b, Icons.Box(), 548, -80, 62);
@@ -43,6 +44,15 @@ namespace Relab
         {
             var t = Ui.Lcd(Ui.Txt(b, x, y, w, size + 8, size, Ui.Bright, "", TextAlignmentOptions.Left)); t.enableAutoSizing = true; t.enableWordWrapping = false; t.fontSizeMin = 16; t.fontSizeMax = size; return t;
         }
+        // Vira a antena em volta do pé dela, alguns graus para cima ou para baixo da mira
+        void Tilt(float degrees)
+        {
+            float a = Mathf.Atan2(Aim.y, Aim.x) + degrees * Mathf.Deg2Rad; var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); feed = Hub + dir * Reach;
+            dish.rectTransform.anchoredPosition = Hub + dir * (Reach - DishW / 2); dish.rectTransform.localRotation = Quaternion.Euler(0, 0, a * Mathf.Rad2Deg);
+        }
+        // Ajuste da mira enquanto envia: sobe um pouco, para, desce um pouco, para e volta
+        static float Sway(float t) { t %= 9; return 2.5f * Step(t, 0.6f) - 4.5f * Step(t, 3.4f) + 2 * Step(t, 6.6f); }
+        static float Step(float t, float start) { float x = Mathf.Clamp01((t - start) / 1.4f); return x * x * x * (x * (6 * x - 15) + 10); }
         public void Numbers(string sent, string sentOf, string signal, string hops, string speed, string time, string power, string packs)
         {
             this.sent.text = sent; this.sentOf.text = sentOf; this.signal.text = signal; this.hops.text = hops; this.speed.text = speed; this.time.text = time; this.power.text = power; this.packs.text = packs;
@@ -52,18 +62,19 @@ namespace Relab
         {
             if (to != shown) { shown = to; planet.texture = to == null ? null : Icons.BigPlanet(to.name); planet.enabled = to != null; }
             float hot = glow.Go(live ? 1 : 0), on = lit.Go(rate > 0 ? 1 : 0); turn = (turn + pace.Go(rate, 0.08f) * Time.unscaledDeltaTime) % 1000;
-            planet.color = speed.color = Color.Lerp(Ui.Dim, Ui.Bright, on);
+            speed.color = Color.Lerp(Ui.Dim, Ui.Bright, on);
+            if (hot > 0.01f) clock += Time.unscaledDeltaTime; Tilt(Sway(clock) * hot);
             waves.Clear(); if (on > 0.01f) Waves(Color.Lerp(Ui.Dim, Ui.Orange, hot), on * Mathf.Lerp(0.5f, 1, hot)); waves.SetVerticesDirty();
-            dish.color = (Color.Lerp(Color.Lerp(Ui.Dim, Ui.Bright, on), Ui.Orange, hot));
+            planet.color = dish.color = Color.Lerp(Ui.Dim, Ui.Orange, hot);
         }
         void Waves(Color c, float strength)
         {
-            var way = Globe - Feed; float aim = Mathf.Atan2(way.y, way.x), far = way.magnitude - GlobeR - 10; const int count = 8;
+            var way = Globe - feed; float aim = Mathf.Atan2(way.y, way.x), far = way.magnitude - GlobeR - 10; const int count = 8;
             for (int n = 0; n < count; n++)
             {
                 float f = (turn * 0.4f + n / (float)count) % 1, r = Mathf.Lerp(24, far, f), open = Mathf.Asin(Mathf.Min(r * 0.5f, 40 + r * 0.11f, 105) / r);
                 c.a = strength * Mathf.Clamp01(f * 10) * Mathf.Clamp01((1 - f) * 6); var last = Vector2.zero;
-                for (int k = 0; k <= 20; k++) { float a = aim + Mathf.Lerp(-open, open, k / 20f); var p = Feed + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; if (k > 0) waves.Line(last, p, c, 4); last = p; }
+                for (int k = 0; k <= 20; k++) { float a = aim + Mathf.Lerp(-open, open, k / 20f); var p = feed + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; if (k > 0) waves.Line(last, p, c, 4); last = p; }
             }
         }
     }
