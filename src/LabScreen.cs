@@ -32,8 +32,9 @@ namespace LabWarp
         readonly Button[] goals = new Button[4]; readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[4];
         Button prev, following; Image dataRing, sciRing;
         TextMeshProUGUI title, phase, dataPct, dataSub, sciNum, sciSub, sent, left, speed, round;
-        Image shade; RectTransform win; Button stop; bool held;
+        Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; Button stop; bool held;
         static Vector2 place; // onde o jogador deixou a janela
+        const string FullKey = "LabWarp.TelaCheia"; bool full; // lembrada entre partidas
         float next;
 
         public static LabScreen Open(LabWarpAddon addon)
@@ -67,14 +68,17 @@ namespace LabWarp
         void Build()
         {
             shade = Ui.Box(transform, 0, 0, 0, 0, Color.clear); var sr = shade.rectTransform; sr.anchorMin = Vector2.zero; sr.anchorMax = Vector2.one; sr.offsetMin = sr.offsetMax = Vector2.zero;
-            var back = Ui.Round(transform, place.x, place.y, 1920, 1060, Ui.Back, false); back.raycastTarget = true; win = back.rectTransform; win.localScale = Vector3.one * 0.8f;
-            back.gameObject.AddComponent<WindowDrag>().moved = p => place = p;
-            Ui.Round(win, 0, 0, 1920, 1060, Ui.Track, true);
+            var back = Ui.Round(transform, place.x, place.y, 1920, 1060, Ui.Back, false); back.raycastTarget = true; win = back.rectTransform;
+            drag = back.gameObject.AddComponent<WindowDrag>(); drag.moved = p => place = p;
+            frame = Ui.Round(win, 0, 0, 1920, 1060, Ui.Track, true);
             Ui.Txt(win, -640, 488, 560, 50, 34, Ui.Lime, "LabWarp", TextAlignmentOptions.Left);
             title = Ui.Txt(win, X, 500, 900, 40, 28, Ui.Bright, ""); phase = Ui.Txt(win, X, 466, 900, 28, 19, Ui.Dim, "");
             prev = Ui.Btn(win, X - W / 2 + 28, 486, 56, 52, Ui.Card, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
-            following = Ui.Btn(win, X + W / 2 - 96, 486, 56, 52, Ui.Card, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
+            following = Ui.Btn(win, X + W / 2 - 164, 486, 56, 52, Ui.Card, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
             var x = Ui.Btn(win, X + W / 2 - 28, 486, 56, 52, Ui.Card, () => addon.Dismiss()); Ui.Txt(x.transform, 0, 0, 50, 40, 26, Ui.Bright, "X");
+            var size = Ui.Btn(win, X + W / 2 - 96, 486, 56, 52, Ui.Card, () => { full = !full; PlayerPrefs.SetInt(FullKey, full ? 1 : 0); PlayerPrefs.Save(); Resize(); });
+            sizeIcon = Ui.Node("tamanho", size.transform, 0, 0, 30, 30, typeof(RawImage)).GetComponent<RawImage>(); sizeIcon.raycastTarget = false; sizeIcon.color = Ui.Bright;
+            full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             list = new ExperimentList(win, -640, -32, 956);
             map = MapPanel.Create(win, X, 176, W, 540);
             for (int n = 0; n < 4; n++)
@@ -90,6 +94,12 @@ namespace LabWarp
             dataSub = Ui.Txt(win, -195, -400, 210, 24, 17, Ui.Dim, ""); sciSub = Ui.Txt(win, 125, -400, 210, 24, 17, Ui.Dim, "");
             sent = Card(453, -283, Text.L("scrSent")); left = Card(775, -283, Text.L("scrLeft")); speed = Card(453, -425, Text.L("scrSpeed")); round = Card(775, -425, Text.L("scrRound"));
             Read(); Update();
+        }
+        // Janela solta com o jogo em volta, ou tela cheia com o jogo todo coberto
+        void Resize()
+        {
+            win.localScale = Vector3.one * (full ? 1 : 0.8f); win.anchoredPosition = full ? Vector2.zero : place;
+            drag.enabled = frame.enabled = !full; sizeIcon.texture = Icons.Corners(!full); shade.color = full ? Ui.Back : Color.clear;
         }
         void Step(int d)
         {
@@ -129,8 +139,9 @@ namespace LabWarp
             foreach (var g in goals) g.gameObject.SetActive(!busy);
             stop.gameObject.SetActive(busy);
             // no warp o jogo piscaria atrás da janela: escurece o fundo; fora dele o jogo fica livre em volta
-            var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); shade.raycastTarget = busy;
-            Hold(busy || RectTransformUtility.RectangleContainsScreenPoint(win, Input.mousePosition, null));
+            if (!full) { var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); }
+            shade.raycastTarget = busy || full;
+            Hold(busy || full || RectTransformUtility.RectangleContainsScreenPoint(win, Input.mousePosition, null));
             list.Update(data);
         }
     }

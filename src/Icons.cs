@@ -53,6 +53,13 @@ namespace LabWarp
             { "Pol", "L 26 22 14 46 28 60 26 78 48 84 58 74 78 76 86 50 76 36 78 20 52 16 26 22; L 38 34 44 46 50 34; L 56 46 62 58 68 46" }
         };
 
+        // cantos para fora: tela cheia; para dentro: janela
+        public static Texture2D Corners(bool outward)
+        {
+            return Get("cantos" + outward, () => outward ? "L 18 40 18 18 40 18; L 60 18 82 18 82 40; L 82 60 82 82 60 82; L 40 82 18 82 18 60"
+                                                         : "L 18 38 38 38 38 18; L 62 18 62 38 82 38; L 82 62 62 62 62 82; L 38 82 38 62 18 62", 4);
+        }
+
         public static Texture2D Experiment(string id)
         {
             string key = "";
@@ -79,14 +86,14 @@ namespace LabWarp
             }
             return s;
         }
-        static Texture2D Get(string key, Func<string> art)
+        static Texture2D Get(string key, Func<string> art, float pen = Pen)
         {
             Texture2D t;
-            if (!cache.TryGetValue(key, out t) || t == null) cache[key] = t = Draw(art());
+            if (!cache.TryGetValue(key, out t) || t == null) cache[key] = t = Draw(art(), pen);
             return t;
         }
 
-        static Texture2D Draw(string art)
+        static Texture2D Draw(string art, float pen)
         {
             var a = new List<Vector2>(); var b = new List<Vector2>();
             foreach (var part in art.Split(';'))
@@ -107,7 +114,7 @@ namespace LabWarp
                 }
             }
             // distância de cada ponto até a linha mais próxima; a borda some aos poucos e não fica serrilhada
-            const float k = 100f / Size; const int reach = (int)(Pen / k) + 3; var best = new float[Size * Size];
+            const float k = 100f / Size; int reach = (int)(pen / k) + 3; var best = new float[Size * Size];
             for (int n = 0; n < best.Length; n++) best[n] = 1e9f;
             for (int n = 0; n < a.Count; n++)
             {
@@ -121,7 +128,7 @@ namespace LabWarp
                 }
             }
             var px = new Color32[Size * Size];
-            for (int n = 0; n < px.Length; n++) px[n] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01((Pen - Mathf.Sqrt(best[n])) / k + 0.5f)));
+            for (int n = 0; n < px.Length; n++) px[n] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01((pen - Mathf.Sqrt(best[n])) / k + 0.5f)));
             var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true); t.SetPixels32(px); t.Apply(true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; t.mipMapBias = -0.4f;
             return t;
         }

@@ -76,14 +76,27 @@ public class LabWarpTest : MonoBehaviour
         while (HighLogic.LoadedScene != GameScenes.FLIGHT || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null) yield return null;
         yield return W(4); Refill(nm); string r0 = Rates(); float s0 = ResearchAndDevelopment.Instance.Science;
         LabWarpAddon.Instance.Open(); yield return W(2); Shot("2_nave"); yield return W(0.5f);
-        LabWarpAddon.Instance.Begin(Lab(nm), Goal.Smart); yield return W(4); Shot("3_warp"); yield return W(10); Shot("4_warp"); yield return W(14); Shot("4b_warp");
+        // clica no botao de tela cheia, fotografa outros planetas no mapa e volta para a janela
+        var ls = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); var fl = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var sb = ((Component)ls.GetType().GetField("sizeIcon", fl).GetValue(ls)).GetComponentInParent<UnityEngine.UI.Button>(); sb.onClick.Invoke(); yield return W(1); Shot("2b_cheia"); yield return W(0.5f);
+        yield return W(0.5f); sb.onClick.Invoke(); yield return W(0.5f); LabWarpAddon.Instance.StopOrClose(); yield return W(0.3f); LabWarpAddon.Instance.Open(); yield return W(1);
+        LabWarpAddon.Instance.Begin(Lab(nm), Goal.Smart); yield return W(4); Shot("3_warp"); yield return W(4); ls = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); sb = ((Component)ls.GetType().GetField("sizeIcon", fl).GetValue(ls)).GetComponentInParent<UnityEngine.UI.Button>(); sb.onClick.Invoke(); yield return W(6); Shot("4_warp"); yield return W(14); Shot("4b_warp");
         for (float w = 0; w < 90 && LabWarpAddon.Instance.Busy; w += Time.unscaledDeltaTime) yield return null;
-        var scr = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); scr.GetType().GetMethod("Highlight").Invoke(scr, new object[] { "mysteryGoo@MunInSpaceLow" });
+        sb.onClick.Invoke(); var scr = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); scr.GetType().GetMethod("Highlight").Invoke(scr, new object[] { "mysteryGoo@MunInSpaceLow" });
         scr.GetComponentInChildren<UnityEngine.UI.ScrollRect>().verticalNormalizedPosition = 0;
         var pe = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current); pe.delta = new Vector2(180, -90); pe.scrollDelta = new Vector2(0, -9);
         foreach (var h in scr.GetComponentsInChildren<UnityEngine.EventSystems.IScrollHandler>()) if (h.GetType().Name == "MapPanel") { ((UnityEngine.EventSystems.IDragHandler)h).OnDrag(pe); h.OnScroll(pe); }
         yield return W(1.5f); Shot("5_fim"); yield return W(1);
         T("TELA " + LabWarpAddon.Instance.LastResult + " " + Sum(nm, s0) + " esperado=3750 velocidades=" + (r0 == Rates()));
+        // por ultimo: outros planetas no mapa (muda a orbita da nave)
+        var mp = (MonoBehaviour)scr.GetType().GetField("map", fl).GetValue(scr); var ov = FlightGlobals.ActiveVessel; var od = ov.orbitDriver.referenceBody;
+        foreach (var bn in new[] { "Duna", "Minmus", "Jool", "Sun", "Kerbin" })
+        {
+            var bd = FlightGlobals.Bodies.First(x => x.bodyName == bn); mp.enabled = false; ov.orbitDriver.orbit.referenceBody = bd; mp.GetType().GetMethod("Show").Invoke(mp, new object[] { ov });
+            mp.GetType().GetField("dist", fl).SetValue(mp, (float)bd.Radius * ScaledSpace.InverseScaleFactor * 4.5f); mp.enabled = true; float q0 = Time.realtimeSinceStartup; yield return null; T("MAPA " + bn + " quadro=" + (Time.realtimeSinceStartup - q0).ToString("F2") + "s"); yield return null;
+            var rtx = (RenderTexture)mp.GetType().GetField("tex", fl).GetValue(mp); var was = RenderTexture.active; RenderTexture.active = rtx; var tx = new Texture2D(rtx.width, rtx.height, TextureFormat.RGB24, false); tx.ReadPixels(new Rect(0, 0, rtx.width, rtx.height), 0, 0); tx.Apply(); RenderTexture.active = was;
+            File.WriteAllBytes(dir + "/mapa_" + bn + ".png", tx.EncodeToPNG()); ov.orbitDriver.orbit.referenceBody = od;
+        }
         LabWarpAddon.Instance.StopOrClose(); yield return W(1); T("lock=" + InputLockManager.GetControlLock("LabWarpScreen") + " telas=" + FindObjectsOfType<MonoBehaviour>().Count(x => x.GetType().Name == "LabScreen"));
     }
     static string Rates() { return string.Join(",", TimeWarp.fetch.warpRates.Select(x => x.ToString()).ToArray()); }

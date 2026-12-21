@@ -47,6 +47,7 @@ namespace LabWarp
     {
         RectTransform rt; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, bodyName;
         readonly List<TextMeshProUGUI> moonNames = new List<TextMeshProUGUI>();
+        readonly List<Globe> globes = new List<Globe>();
         Vessel vessel; CelestialBody body;
         float yaw, pitch = 25, dist = 300, minDist = 1, maxDist = 1e6f;
         double shownUT; bool dirty = true;
@@ -58,22 +59,25 @@ namespace LabWarp
             var m = img.gameObject.AddComponent<MapPanel>(); m.rt = img;
             m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 8; img.GetComponent<RawImage>().texture = m.tex;
             m.cam = new GameObject("LabWarpMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;
-            m.cam.cullingMask = (1 << 9) | (1 << 10); m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(6, 7, 11, 255); m.cam.aspect = w / h;
-            m.lamp = m.cam.gameObject.AddComponent<Light>(); m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 0.9f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
+            m.cam.cullingMask = 1 << Globe.Layer; m.cam.renderingPath = RenderingPath.Forward; m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(6, 7, 11, 255); m.cam.aspect = w / h;
+            m.lamp = new GameObject("luz").AddComponent<Light>(); m.lamp.transform.SetParent(m.cam.transform, false); m.lamp.transform.localRotation = Quaternion.Euler(12, 18, 0); m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 1.35f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
             var l = Ui.Node("linhas", img, 0, 0, w, h, typeof(CanvasRenderer)); m.lines = l.gameObject.AddComponent<MapLines>(); m.lines.raycastTarget = false;
             m.bodyName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.shipName = Ui.Txt(img, 0, 0, 320, 26, 18, Ui.Lime, "");
             Ui.Txt(img, w / 2 - 170, -h / 2 + 18, 320, 24, 14, Ui.Dim, Text.L("mapTip"), TextAlignmentOptions.Right);
             return m;
         }
-        void OnDestroy() { if (cam != null) { cam.targetTexture = null; Destroy(cam.gameObject); } if (tex != null) { tex.Release(); Destroy(tex); } }
+        void OnDestroy() { Clear(); if (cam != null) { cam.targetTexture = null; Destroy(cam.gameObject); } if (tex != null) { tex.Release(); Destroy(tex); } }
+
+        void Clear() { foreach (var g in globes) g.Destroy(); globes.Clear(); }
 
         public void Show(Vessel v)
         {
             if (v == vessel && (v == null || v.mainBody == body)) return;
             vessel = v; body = v == null ? null : v.mainBody; dirty = true;
             foreach (var t in moonNames) Destroy(t.gameObject);
-            moonNames.Clear();
-            if (body == null) return;
+            moonNames.Clear(); Clear();
+            if (body == null || body.scaledBody == null) return;
+            globes.Add(new Globe(body)); foreach (var m in body.orbitingBodies) if (m.scaledBody != null) globes.Add(new Globe(m));
             float inv = ScaledSpace.InverseScaleFactor, r = (float)body.Radius * inv;
             double far = v.LandedOrSplashed || v.orbit.eccentricity >= 1 ? body.Radius * 1.2 : v.orbit.ApR;
             minDist = r * 1.3f; maxDist = Math.Max(r * 60, (float)Math.Min(body.sphereOfInfluence, 1e12) * inv * 3);
@@ -95,7 +99,7 @@ namespace LabWarp
             var look = Quaternion.Euler(pitch, yaw + 180, 0); cam.transform.rotation = look; cam.transform.position = center - look * Vector3.forward * dist;
             cam.nearClipPlane = Mathf.Max(0.02f, dist * 0.005f); cam.farClipPlane = dist * 60 + 50000;
             // com o tempo muito acelerado o planeta piscaria: mantém a última imagem e move só as linhas
-            if (dirty || (TimeWarp.CurrentRate <= 1000 && Time.frameCount % 2 == 0)) { Photo(); dirty = false; }
+            if (dirty || (TimeWarp.CurrentRate <= 1000 && Time.frameCount % 2 == 0)) { Photo(center); dirty = false; }
 
             for (int n = 0; n < body.orbitingBodies.Count && n < moonNames.Count; n++)
             {
@@ -147,24 +151,21 @@ namespace LabWarp
                 last = p; had = ok;
             }
         }
-        // Perto do chão o jogo esconde o planeta em escala; liga só durante a foto
-        void Photo()
+        // Planetas próprios do mapa, ligados só durante a foto, com a luz vindo de perto da câmera: o lado visível aparece inteiro
+        void Photo(Vector3 center)
         {
-            var f = body.scaledBody.GetComponent<ScaledSpaceFader>(); var r = f != null && f.r != null ? f.r : body.scaledBody.GetComponent<Renderer>();
-            bool on = r != null && r.enabled, active = body.scaledBody.activeSelf, fade = f != null && r != null && r.sharedMaterial != null && r.sharedMaterial.HasProperty(f.floatName); float old = 0;
-            if (!active) body.scaledBody.SetActive(true);
-            if (fade) { old = r.sharedMaterial.GetFloat(f.floatName); r.sharedMaterial.SetFloat(f.floatName, 1); }
-            if (r != null) r.enabled = true;
-            // luz extra só para esta foto: sem ela o planeta sai quase preto
+            foreach (var g in globes)
+            {
+                g.Paint(g.body == body);
+                g.Place(center + (g.body == body ? Vector3.zero : (Vector3)((g.body.position - body.position) * ScaledSpace.InverseScaleFactor))); g.Show(true);
+            }
             var mode = RenderSettings.ambientMode; var ambient = RenderSettings.ambientLight;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f); lamp.enabled = true;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.3f, 0.3f, 0.33f); lamp.enabled = true;
             try { cam.Render(); }
             finally
             {
                 lamp.enabled = false; RenderSettings.ambientMode = mode; RenderSettings.ambientLight = ambient;
-                if (r != null) r.enabled = on;
-                if (fade) r.sharedMaterial.SetFloat(f.floatName, old);
-                if (!active) body.scaledBody.SetActive(false);
+                foreach (var g in globes) g.Show(false);
             }
         }
     }
