@@ -25,21 +25,6 @@ namespace LabWarp
             foreach (ConfigNode c in n.GetNodes("EXPERIMENT_DATA")) r.AddRange(c.GetValues("experiment"));
             return r;
         }
-        // "crewReport@MunSrfLandedMidlands" -> Mun; agrupa por astro
-        public static string Origins(LabInfo i)
-        {
-            var count = new Dictionary<string, int>();
-            foreach (var id in i.subjects)
-            {
-                int at = id.IndexOf('@');
-                if (at < 0) continue;
-                string rest = id.Substring(at + 1);
-                var body = FlightGlobals.Bodies.Where(b => rest.StartsWith(b.name, StringComparison.Ordinal)).OrderByDescending(b => b.name.Length).FirstOrDefault();
-                string key = body != null ? body.displayName.LocalizeRemoveGender() : "?";
-                int c; count.TryGetValue(key, out c); count[key] = c + 1;
-            }
-            return string.Join(",  ", count.OrderByDescending(x => x.Value).Take(7).Select(x => x.Key + " " + x.Value).ToArray());
-        }
         static bool HousekeeperOn()
         {
             foreach (var l in AssemblyLoader.loadedAssemblies)

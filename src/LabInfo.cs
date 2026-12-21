@@ -49,6 +49,17 @@ namespace LabWarp
                 return Now + LabMath.TimeToData(full, target, k);
             return Math.Max(Now, lastUpdate + LabMath.TimeToData(data, target, k));
         }
+        public string Status
+        {
+            get
+            {
+                if (scientists <= 0) return Text.L("noScientist");
+                if (!running) return Text.L("stopped");
+                if (data < LabMath.DoneData) return Text.L("noData");
+                if (stored >= cap - 0.5 && !autoSend) return Text.L("full");
+                return Text.L(FillsUp ? "fillsIn" : "endsIn", Text.Time(EndUT(Goal.Full) - Now));
+            }
+        }
         public double Science(Goal g) { return (data - TargetData(g)) * sciMult; }
     }
 }

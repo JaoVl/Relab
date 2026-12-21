@@ -11,13 +11,12 @@ namespace LabWarp
     [KSPAddon(KSPAddon.Startup.FlightAndKSC, false)] public class LabWarpFlightAndKSC : LabWarpAddon { }
     [KSPAddon(KSPAddon.Startup.TrackingStation, false)] public class LabWarpTracking : LabWarpAddon { }
 
-    // Botão na barra do jogo; liga a janela, o trabalho e a tela cheia
+    // Botão na barra do jogo; liga o trabalho e a tela
     public class LabWarpAddon : MonoBehaviour
     {
         public static LabWarpAddon Instance;
         KSP.UI.Screens.ApplicationLauncherButton button;
-        LabListWindow window;
-        ProgressScreen screen;
+        LabScreen screen;
         WarpJob job;
 
         public bool Busy { get { return job != null && job.Running; } }
@@ -25,18 +24,17 @@ namespace LabWarp
 
         void Awake()
         {
-            Instance = this; window = new LabListWindow(this);
+            Instance = this;
             GameEvents.onGUIApplicationLauncherReady.Add(AddButton);
             GameEvents.onGUIApplicationLauncherUnreadifying.Add(RemoveButton);
         }
         void Start() { AddButton(); }
-        void Update() { window.Refresh(); }
         void OnDestroy()
         {
             GameEvents.onGUIApplicationLauncherReady.Remove(AddButton);
             GameEvents.onGUIApplicationLauncherUnreadifying.Remove(RemoveButton);
             if (Busy) job.Abandon();
-            CloseScreen(); window.Hide();
+            CloseScreen();
             RemoveButton(HighLogic.LoadedScene);
             if (Instance == this) Instance = null;
         }
@@ -53,19 +51,18 @@ namespace LabWarp
             button = null;
         }
 
-        public void Open() { window.Show(); if (button != null) button.SetTrue(false); }
-        public void Dismiss() { window.Hide(); if (button != null) button.SetFalse(false); }
+        public void Open() { if (screen == null) screen = LabScreen.Open(this); if (button != null) button.SetTrue(false); }
+        public void Dismiss() { if (Busy) StopWarp(); CloseScreen(); }
 
         public void Begin(LabInfo i, Goal g)
         {
             if (Busy) { Text.Show(Text.L("busy")); return; }
-            if (!i.Reachable(g)) { Text.Show(LabListWindow.Status(i)); return; }
+            if (!i.Reachable(g)) { Text.Show(i.Status); return; }
             var v = FlightGlobals.ActiveVessel;
             if (HighLogic.LoadedSceneIsFlight && v != null && (v.situation == Vessel.Situations.FLYING || v.situation == Vessel.Situations.SUB_ORBITAL))
             { Text.Show(Text.L("flying")); return; }
-            Dismiss(); CloseScreen();
-            job = new WarpJob(i, g);
-            screen = ProgressScreen.Open(job, StopOrClose);
+            Open();
+            job = new WarpJob(i, g); screen.Follow(job);
             StartCoroutine(job.Run());
         }
         public void StopWarp()
@@ -75,6 +72,6 @@ namespace LabWarp
             job.Cancel();
         }
         public void StopOrClose() { if (Busy) StopWarp(); else CloseScreen(); }
-        void CloseScreen() { if (screen != null) Destroy(screen.gameObject); screen = null; }
+        void CloseScreen() { if (screen != null) Destroy(screen.gameObject); screen = null; if (button != null) button.SetFalse(false); }
     }
 }

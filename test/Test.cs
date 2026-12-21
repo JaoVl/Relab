@@ -47,14 +47,14 @@ public class LabWarpTest : MonoBehaviour
         var vn = ProtoVessel.CreateVesselNode(name, VesselType.Station, orb, 0, new[] { pn });
         g.AddVessel(vn);
     }
-    static void Refill(string n) { var i = Lab(n); var l = i.conv.part.FindModuleImplementing<ModuleScienceLab>(); l.dataStored = 750; l.storedScience = 0; l.ExperimentData.Clear(); l.ExperimentData.AddRange(new[] { "crewReport@MunSrfLandedMidlands", "mysteryGoo@MunInSpaceLow", "temperatureScan@MinmusSrfLandedFlats", "crewReport@KerbinInSpaceHigh" }); if (!i.conv.IsActivated) i.conv.StartResourceConverter(); }
+    static void Refill(string n) { var i = Lab(n); var l = i.conv.part.FindModuleImplementing<ModuleScienceLab>(); l.dataStored = 750; l.storedScience = 0; l.ExperimentData.Clear(); l.ExperimentData.AddRange(new[] { "crewReport@MunSrfLandedMidlands", "mysteryGoo@MunInSpaceLow", "temperatureScan@MinmusSrfLandedFlats", "crewReport@KerbinInSpaceHigh", "evaReport@MunSrfLandedHighlands", "surfaceSample@MunSrfLandedMidlands", "mobileMaterialsLab@MunInSpaceHigh", "seismicScan@MunSrfLandedPoles", "barometerScan@KerbinFlyingLowShores", "mysteryGoo@MinmusInSpaceLow", "gravityScan@MinmusInSpaceHighGreaterFlats", "surfaceSample@MinmusSrfLandedFlats" }); if (!i.conv.IsActivated) i.conv.StartResourceConverter(); }
     IEnumerator WarpAndLog(string n, Goal g)
     {
         var i = Lab(n); double end = i.EndUT(g), t0 = i.Now; float r0 = Time.realtimeSinceStartup;
         T("INICIO " + g + " " + S(i) + " previsto=" + (end - t0).ToString("F0") + "s alvoDados=" + i.TargetData(g).ToString("F2") + " alcancavel=" + i.Reachable(g));
         LabWarpAddon.Instance.Begin(i, g);
         yield return W(7); Shot(n + "_" + g + "_warp" + HighLogic.LoadedScene);
-        float to = Time.realtimeSinceStartup + 100; float mx = 0;
+        float to = Time.realtimeSinceStartup + 420; float mx = 0;
         while (LabWarpAddon.Instance.Busy && Time.realtimeSinceStartup < to) { mx = Math.Max(mx, TimeWarp.CurrentRate); yield return null; }
         T("RESULT " + g + " " + S(Lab(n)) + " erroUT=" + (Planetarium.GetUniversalTime() - end).ToString("F0") + "s real=" + (Time.realtimeSinceStartup - r0).ToString("F0") + "s res=" + LabWarpAddon.Instance.LastResult + " ocupado=" + LabWarpAddon.Instance.Busy + " warpMax=" + mx);
         if (LabWarpAddon.Instance.Busy) LabWarpAddon.Instance.StopWarp();
@@ -68,20 +68,23 @@ public class LabWarpTest : MonoBehaviour
         HighLogic.CurrentGame = game; GamePersistence.SaveGame(game, "persistent", "LabWarpTeste", SaveMode.OVERWRITE); game.Start();
         while (HighLogic.LoadedScene != GameScenes.SPACECENTER) yield return null;
         yield return W(8);
-        string nm = "Estacao Real"; string r0 = Rates();
-        SpawnReal(nm, 700000);
-        yield return W(3);
+        string nm = "Nave Gigantor"; SpawnReal(nm, 700000, new[] { "Large.Crewed.Lab", "probeCoreOcto2.v2", "batteryBank", "largeSolarPanel", "largeSolarPanel", "mediumDishAntenna" }, new float[] { 0, 0, 0, 0, 180, 90 }, 2);
+        yield return W(2); LabWarpAddon.Instance.Open(); yield return W(2); Shot("1_centro"); yield return W(1); LabWarpAddon.Instance.StopOrClose();
         GamePersistence.SaveGame("persistent", "LabWarpTeste", SaveMode.OVERWRITE);
         FlightDriver.StartAndFocusVessel("persistent", HighLogic.CurrentGame.Updated().flightState.protoVessels.FindIndex(x => x.vesselName == nm));
         yield return W(1);
         while (HighLogic.LoadedScene != GameScenes.FLIGHT || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null) yield return null;
-        yield return W(5); var v = FlightGlobals.ActiveVessel; r0 = Rates();
-        float s0; Refill(nm); var lab = v.rootPart.FindModuleImplementing<ModuleScienceLab>();
-        // 4. antena com bateria quase vazia
-        var hm = v.rootPart.Modules["Module_AutomaticLabHousekeeper"]; hm.GetType().GetField("transmissionAutomationEnabled").SetValue(hm, false);
-        lab.dataStored = 120; lab.storedScience = 499; s0 = ResearchAndDevelopment.Instance.Science;
-        yield return StartCoroutine(WarpAndLog(nm, Goal.Half)); T("ANTENA " + Sum(nm, s0) + " esperado=1099 " + EC() + " velocidades=" + (r0 == Rates())); Shot("antena"); yield return W(1);
-        LabWarpAddon.Instance.StopOrClose(); yield return W(1); T("lock=" + InputLockManager.GetControlLock("LabWarpScreen"));
+        yield return W(4); Refill(nm); string r0 = Rates(); float s0 = ResearchAndDevelopment.Instance.Science;
+        LabWarpAddon.Instance.Open(); yield return W(2); Shot("2_nave"); yield return W(0.5f);
+        LabWarpAddon.Instance.Begin(Lab(nm), Goal.Smart); yield return W(4); Shot("3_warp"); yield return W(10); Shot("4_warp");
+        for (float w = 0; w < 90 && LabWarpAddon.Instance.Busy; w += Time.unscaledDeltaTime) yield return null;
+        var scr = FindObjectsOfType<MonoBehaviour>().First(x => x.GetType().Name == "LabScreen"); scr.GetType().GetMethod("Highlight").Invoke(scr, new object[] { "mysteryGoo@MunInSpaceLow" });
+        scr.GetComponentInChildren<UnityEngine.UI.ScrollRect>().verticalNormalizedPosition = 0;
+        var pe = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current); pe.delta = new Vector2(180, -90); pe.scrollDelta = new Vector2(0, -9);
+        foreach (var h in scr.GetComponentsInChildren<UnityEngine.EventSystems.IScrollHandler>()) if (h.GetType().Name == "MapPanel") { ((UnityEngine.EventSystems.IDragHandler)h).OnDrag(pe); h.OnScroll(pe); }
+        yield return W(1.5f); Shot("5_fim"); yield return W(1);
+        T("TELA " + LabWarpAddon.Instance.LastResult + " " + Sum(nm, s0) + " esperado=3750 velocidades=" + (r0 == Rates()));
+        LabWarpAddon.Instance.StopOrClose(); yield return W(1); T("lock=" + InputLockManager.GetControlLock("LabWarpScreen") + " telas=" + FindObjectsOfType<MonoBehaviour>().Count(x => x.GetType().Name == "LabScreen"));
     }
     static string Rates() { return string.Join(",", TimeWarp.fetch.warpRates.Select(x => x.ToString()).ToArray()); }
     static string Sum(string n, float s0) { var i = Lab(n); return "total=" + (ResearchAndDevelopment.Instance.Science - s0 + i.stored + i.data * 5).ToString("F1") + " | " + S(i); }
@@ -90,23 +93,32 @@ public class LabWarpTest : MonoBehaviour
     static string EC() { var e = Energy(); return "EC=" + e[0].ToString("F0") + "/" + e[1].ToString("F0") + " paineis=" + string.Join(",", FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDeployableSolarPanel>().Select(x => x.deployState + ":" + x.flowRate.ToString("F1")).ToArray()); }
     static void Watch() { var e = Energy(); samples++; minEC = Math.Min(minEC, e[0] / e[1]); if (!FlightGlobals.ActiveVessel.directSunlight) shade++; }
     void LateUpdate() { if (watch) Watch(); }
-    static void SpawnReal(string name, double alt)
+    // As primeiras "stack" pecas depois do laboratorio vao empilhadas; o resto e preso na lateral, no angulo dado
+    static void SpawnReal(string name, double alt, string[] parts, float[] angle, int stack)
     {
         var g = HighLogic.CurrentGame; var body = Planetarium.fetch.Home; double ut = Planetarium.GetUniversalTime();
         var crew = new ProtoCrewMember[2];
         for (int n = 0; n < 2; n++) { crew[n] = g.CrewRoster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew); KerbalRoster.SetExperienceTrait(crew[n], "Scientist"); crew[n].experienceLevel = 2; crew[n].rosterStatus = ProtoCrewMember.RosterStatus.Assigned; }
-        string[] parts = { "Large.Crewed.Lab", "probeStackLarge", "batteryBankLarge", "largeSolarPanel", "largeSolarPanel", "commDish" };
-        string[] at = { "0,0,0", "0,2.015,0", "0,2.347,0", "1.25,0,0", "-1.25,0,0", "0,0,1.25" };
-        string[] rot = { "0,0,0,1", "0,0,0,1", "0,0,0,1", "0,1,0,0", "0,0,0,1", "0.7071068,0,0,0.7071068" };
-        int[] parent = { 0, 0, 1, 0, 0, 0 };
-        var nodes = new ConfigNode[parts.Length];
+        var nodes = new ConfigNode[parts.Length]; var pos = new Vector3[parts.Length];
         for (int n = 0; n < parts.Length; n++)
         {
-            var pf = PartLoader.getPartInfoByName(parts[n]).partPrefab;
+            var info = PartLoader.getPartInfoByName(parts[n]); if (info == null) throw new Exception("peca nao existe: " + parts[n]);
+            var pf = info.partPrefab; var rot = Quaternion.identity; int parent = n > 0 && n <= stack ? n - 1 : 0;
             var pn = ProtoVessel.CreatePartNode(parts[n], ShipConstruction.GetUniqueFlightID(g.flightState), n == 0 ? crew : new ProtoCrewMember[0]);
-            pn.SetValue("parent", parent[n].ToString(), true); pn.SetValue("position", at[n], true); pn.SetValue("rotation", rot[n], true); pn.RemoveValues("attN");
-            if (n == 0) pn.AddValue("attN", "top, 1"); if (n == 1) { pn.AddValue("attN", "bottom, 0"); pn.AddValue("attN", "top, 2"); } if (n == 2) pn.AddValue("attN", "bottom, 1");
-            if (n > 2) pn.SetValue("srfN", "srfAttach, 0", true);
+            pn.RemoveValues("attN");
+            if (n < stack) pn.AddValue("attN", "top, " + (n + 1));
+            if (n > 0 && n <= stack)
+            {
+                pn.AddValue("attN", "bottom, " + parent);
+                pos[n] = pos[parent] + PartLoader.getPartInfoByName(parts[parent]).partPrefab.FindAttachNode("top").position - pf.FindAttachNode("bottom").position;
+            }
+            if (n > stack)
+            {
+                var side = Quaternion.AngleAxis(angle[n], Vector3.up) * Vector3.right; var s = pf.srfAttachNode;
+                rot = Quaternion.FromToRotation(s.orientation, -side); pos[n] = side * 1.25f - rot * s.position;
+                pn.SetValue("srfN", "srfAttach, 0", true);
+            }
+            pn.SetValue("parent", parent.ToString(), true); pn.SetValue("position", KSPUtil.WriteVector(pos[n]), true); pn.SetValue("rotation", KSPUtil.WriteQuaternion(rot), true);
             pn.RemoveNodes("MODULE"); pn.RemoveNodes("RESOURCE");
             foreach (var pm in pf.Modules)
             {

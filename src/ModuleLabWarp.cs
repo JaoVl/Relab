@@ -31,7 +31,7 @@ namespace LabWarp
             if (UIPartActionController.Instance == null || !UIPartActionController.Instance.ItemListContains(part, false)) return;
             var i = Labs.Read(part);
             if (i == null) return;
-            info = LabListWindow.Status(i);
+            info = i.Status;
             Events["WarpFull"].active = i.CanWork;
         }
     }

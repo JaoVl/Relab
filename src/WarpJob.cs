@@ -11,8 +11,9 @@ namespace LabWarp
     // Um trabalho: acelera, enche, envia e repete até o alvo. Guarda também o andamento mostrado na tela.
     public class WarpJob
     {
-        public readonly string Title, Origins;
+        public readonly string Title;
         public string Phase = "", Result = "";
+        public uint LabId { get { return id; } }
         public bool Running = true;
         public int Round = 1;
         public double Cap;
@@ -27,7 +28,7 @@ namespace LabWarp
         public WarpJob(LabInfo i, Goal g)
         {
             goal = g; id = i.partId; loaded = i.conv != null; target = i.TargetData(g);
-            Title = i.vessel.GetDisplayName(); Origins = Labs.Origins(i);
+            Title = i.vessel.GetDisplayName();
             startData = i.data; startScience = i.stored; Cap = i.cap;
             Mark(i, target); Phase = Text.L("phWarp");
         }

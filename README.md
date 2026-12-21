@@ -2,7 +2,7 @@
 
 Mod para Kerbal Space Program 1.12.5. Acelera o tempo até o laboratório encher, para, envia a ciência e repete até o alvo escolhido.
 
-- Tela cheia com o andamento dos dados e da ciência.
+- Página única: lista de experimentos com foto do instrumento, mapa que gira e aproxima, botões e andamento.
 - Modo Otimizado: 85% da ciência em menos de 1/3 do tempo.
 - Para antes de manobras, trocas de astro e alarmes do jogo.
 - Recarrega a bateria quando falta energia para enviar pela antena.
