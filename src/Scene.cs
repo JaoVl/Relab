@@ -32,11 +32,13 @@ namespace Relab
         }
         void Bubbles(Color c, float strength)
         {
-            for (int n = 0; n < 9; n++)
+            // Nas medidas do desenho (100 x 100): o líquido vai até 36, o frasco afina até 58 e o gargalo acaba em 88. A bolha sobe sempre entre as paredes.
+            const float unit = 1.32f;
+            for (int n = 0; n < 6; n++)
             {
-                float f = (turn * (0.8f + n % 3 * 0.2f) + n * 0.377f) % 1, y = Mathf.Lerp(-34, 80, f), wide = Mathf.Lerp(30, 6, Mathf.Clamp01(f * 2)); // o frasco afina até o gargalo
-                float x = Mathf.Sin(n * 2.4f) * wide + Mathf.Sin(f * 9 + n) * 3; c.a = strength * Mathf.Clamp01(f * 8) * Mathf.Clamp01((1 - f) * 4);
-                lines.Dot(new Vector2(X + x, Y + y), 2.5f + n % 3 * 1.3f, c);
+                float f = (turn * 0.9f + n / 6f) % 1, high = Mathf.Lerp(41, 82, f), size = 2 + n % 3 * 0.8f, wall = 8 + Mathf.Max(0, 58 - high) * 24 / 44 - 3.6f - size / unit;
+                float y = (high - 50) * unit, x = Mathf.Clamp(Mathf.Sin(n * 2.4f) * 0.8f + Mathf.Sin(f * 9 + n) * 0.2f, -1, 1) * wall * unit; c.a = strength * Mathf.Clamp01(f * 8) * Mathf.Clamp01((1 - f) * 4);
+                lines.Dot(new Vector2(X + x, Y + y), size, c);
             }
         }
     }

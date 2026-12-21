@@ -20,8 +20,9 @@ namespace Relab
     // Os números ficam nos dois cantos que sobram.
     class Radio
     {
-        const float W = Ui.RightW, H = 296, Dish = 190, Flat = 0.86f, GlobeSize = 425, GlobeR = GlobeSize * 0.4f; // "Flat" = o prato um pouco inclinado
-        static readonly Vector2 Hub = new Vector2(-566, -152), Globe = new Vector2(520, 132), Aim = (Globe - Hub).normalized, Feed = Hub + Aim * (Dish * Flat + 74);
+        const float W = Ui.RightW, H = 296, GlobeSize = 425, GlobeR = GlobeSize * 0.4f;
+        const float Dish = 84, Flat = 0.6f, Deep = 88, Tilt = 36, Pen = 6.5f; // boca do prato, quanto dela aparece de lado, fundura, inclinação e traço
+        static readonly Vector2 Hub = new Vector2(-520, -34), Globe = new Vector2(520, 132), Feed = At(Dish * (Flat + 0.52f), 0);
         readonly MapLines waves, dish; readonly RawImage planet; readonly TextMeshProUGUI sent, sentOf, signal, hops, speed, time, power, packs;
         readonly Ease pace = new Ease(1.6f), glow = new Ease(1.2f), lit = new Ease(1.2f); float turn; CelestialBody shown;
 
@@ -30,10 +31,9 @@ namespace Relab
             var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; var b = card.transform; // recorta a antena e o planeta nos cantos
             planet = Ui.Drawing(b, Globe.x, Globe.y, GlobeSize, null);
             waves = Lines(b); waves.rectTransform.sizeDelta = new Vector2(W, H);
-            // o prato é desenhado de frente e depois girado e achatado, tudo junto
-            dish = Lines(b); var rt = dish.rectTransform; rt.sizeDelta = new Vector2(900, 900); rt.anchoredPosition = Hub; rt.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg); rt.localScale = new Vector3(Flat, 1, 1);
-            Ui.Txt(b, -500, 124, 220, 24, 17, Ui.Dim, Text.L("rlData"), TextAlignmentOptions.Left); sent = Number(b, -555, 88, 110, 48); sentOf = Ui.Txt(b, -415, 83, 160, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
-            Ui.Txt(b, -230, 124, 160, 24, 17, Ui.Dim, Text.L("rlSignal"), TextAlignmentOptions.Left); signal = Number(b, -255, 88, 110, 48); hops = Ui.Txt(b, -85, 83, 220, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
+            dish = Lines(b); dish.rectTransform.sizeDelta = new Vector2(W, H);
+            Ui.Txt(b, -500, 124, 220, 24, 17, Ui.Dim, Text.L("rlData"), TextAlignmentOptions.Left); sent = Number(b, -555, 88, 110, 48); sentOf = Ui.Txt(b, -395, 124, 180, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
+            Ui.Txt(b, -230, 124, 160, 24, 17, Ui.Dim, Text.L("rlSignal"), TextAlignmentOptions.Left); signal = Number(b, -255, 88, 110, 48); hops = Ui.Txt(b, -125, 124, 260, 24, 17, Ui.Dim, "", TextAlignmentOptions.Left);
             speed = Number(b, 214, -80, 160, 34); time = Sign(b, Icons.Clock(), 318, -80, 90); power = Sign(b, Icons.Bolt(), 448, -80, 62); packs = Sign(b, Icons.Box(), 548, -80, 62);
         }
         static MapLines Lines(Transform b) { var l = Ui.Node("linhas", b, 0, 0, 10, 10, typeof(CanvasRenderer)).gameObject.AddComponent<MapLines>(); l.raycastTarget = false; return l; }
@@ -55,24 +55,28 @@ namespace Relab
             waves.Clear(); if (on > 0.01f) Waves(Color.Lerp(Ui.Dim, Ui.Orange, hot), on * Mathf.Lerp(0.5f, 1, hot)); waves.SetVerticesDirty();
             Plate(Color.Lerp(Color.Lerp(Ui.Dim, Ui.Bright, on), Ui.Orange, hot));
         }
-        // As costas do prato: borda, dois aros e nervuras saindo do miolo, que fica mais perto de quem olha. Os braços e a ponta aparecem por trás da borda.
+        // Antena vista por trás, em forma cheia: as costas redondas, um vão escuro, a borda da boca, a haste com a ponta e o pé.
         void Plate(Color c)
         {
-            var thin = Color.Lerp(Ui.Track, c, 0.4f); var tip = new Vector2(Dish + 74 / Flat, 0); dish.Clear();
-            foreach (float a in new[] { 20f, -20f, 4f }) dish.Line(Round(a, Dish), tip, a == 4f ? thin : c, 4);
-            dish.Dot(tip, 15, c); dish.Dot(tip, 10.5f, Ui.Card); dish.Dot(tip, 4.5f, c);
-            dish.Dot(Vector2.zero, Dish + 2.5f, c); dish.Dot(Vector2.zero, Dish - 2.5f, Ui.Edge);
-            var near = new Vector2(-34, 0); for (int n = 0; n < 24; n++) dish.Line(near + Round(n * 15, 40), Round(n * 15, Dish - 3), thin, 2.2f);
-            Ring(new Vector2(-9, 0), Dish * 0.74f, thin, 2.6f); Ring(new Vector2(-21, 0), Dish * 0.48f, thin, 2.6f); dish.Dot(near, 42, c); dish.Dot(near, 38, Ui.Track); dish.SetVerticesDirty();
+            dish.Clear(); const float floor = -132; float x = Hub.x - 10;
+            dish.Face(new[] { new Vector2(x - 18, -90), new Vector2(x + 28, -90), new Vector2(x + 44, floor), new Vector2(x - 36, floor) }, c); dish.Line(new Vector2(x - 46, floor), new Vector2(x + 56, floor), c, 13); dish.Dot(new Vector2(x - 46, floor), 6.5f, c); dish.Dot(new Vector2(x + 56, floor), 6.5f, c);
+            var mouth = Arc(0, Flat * Dish, -90, 90); var back = Arc(0, Deep, 90, 270);
+            Path(back, Ui.Card, Pen * 3.2f); Path(mouth, Ui.Card, Pen * 2);
+            dish.Line(At(0, 0), Feed, c, Pen * 1.5f); dish.Dot(Feed, Pen * 1.9f, c);
+            dish.Face(mouth, c); Path(mouth, c, Pen); dish.Face(back, c); Path(back, c, Pen);
+            Path(Arc(-Pen * 2.1f, Flat * Dish, -80, 80), Ui.Card, Pen * 0.8f); dish.SetVerticesDirty();
         }
-        static Vector2 Round(float degrees, float r) { float a = degrees * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; }
-        void Ring(Vector2 at, float r, Color c, float w) { var last = at + Round(0, r); for (int n = 1; n <= 90; n++) { var p = at + Round(n * 4, r); dish.Line(last, p, c, w); last = p; } }
+        // "along" = para onde a antena aponta; "side" = atravessado
+        static Vector2 At(float along, float side) { float a = Tilt * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a); return Hub + new Vector2(c * along - s * side, s * along + c * side); }
+        static Vector2[] Arc(float along, float rx, float from, float to) { var p = new Vector2[41]; for (int n = 0; n < p.Length; n++) { float g = Mathf.Lerp(from, to, n / 40f) * Mathf.Deg2Rad; p[n] = At(along + rx * Mathf.Cos(g), Dish * Mathf.Sin(g)); } return p; }
+        void Path(Vector2[] p, Color c, float w) { for (int n = 0; n < p.Length; n++) { if (n > 0) dish.Line(p[n - 1], p[n], c, w); dish.Dot(p[n], w / 2, c); } }
         void Waves(Color c, float strength)
         {
-            var way = Globe - Feed; float aim = Mathf.Atan2(way.y, way.x), far = way.magnitude - GlobeR - 14; const int count = 9;
+            var way = Globe - new Vector2(0, 52) - Feed; float aim = Mathf.Atan2(way.y, way.x), far = way.magnitude - GlobeR - 10; const int count = 8;
             for (int n = 0; n < count; n++)
             {
-                float f = (turn * 0.4f + n / (float)count) % 1, r = Mathf.Lerp(24, far, f), open = Mathf.Lerp(31, 6.5f, Mathf.Sqrt(f)) * Mathf.Deg2Rad; c.a = strength * Mathf.Clamp01(f * 10) * Mathf.Clamp01((1 - f) * 6); var last = Vector2.zero;
+                float f = (turn * 0.4f + n / (float)count) % 1, r = Mathf.Lerp(24, far, f), open = Mathf.Asin(Mathf.Min(108, 10 + r * 0.09f + Mathf.Max(0, r - 228) * 0.2f) / r); // baixas enquanto passam sob os números, abertas depois
+                c.a = strength * Mathf.Clamp01(f * 10) * Mathf.Clamp01((1 - f) * 6); var last = Vector2.zero;
                 for (int k = 0; k <= 20; k++) { float a = aim + Mathf.Lerp(-open, open, k / 20f); var p = Feed + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; if (k > 0) waves.Line(last, p, c, 4); last = p; }
             }
         }

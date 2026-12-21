@@ -11,7 +11,7 @@ namespace Relab
     // Linhas por cima da imagem do mapa (órbitas e pontos)
     class MapLines : MaskableGraphic
     {
-        struct Seg { public Vector2 a, b; public Color32 c; public float w; public bool glow; }
+        struct Seg { public Vector2 a, b; public Color32 c; public float w; public bool glow; public Vector2[] face; }
         const float Soft = 1.3f; // largura da borda que some aos poucos
         readonly List<Seg> segs = new List<Seg>();
         public void Clear() { segs.Clear(); }
@@ -30,12 +30,20 @@ namespace Relab
         }
         public void Dot(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r }); }
         public void Glow(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r, glow = true }); }
+        // Forma cheia, sem reentrâncias; o contorno por cima deixa a borda macia
+        public void Face(Vector2[] p, Color c) { segs.Add(new Seg { face = p, c = c }); }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
             foreach (var s in segs)
             {
                 var clear = s.c; clear.a = 0; int i = vh.currentVertCount;
+                if (s.face != null)
+                {
+                    foreach (var p in s.face) vh.AddVert(p, s.c, Vector2.zero);
+                    for (int n = 2; n < s.face.Length; n++) vh.AddTriangle(i, i + n - 1, i + n);
+                    continue;
+                }
                 if (s.a == s.b) // ponto redondo
                 {
                     int N = Mathf.Clamp((int)(s.w * 0.8f), 20, 120); vh.AddVert(s.a, s.c, Vector2.zero);
