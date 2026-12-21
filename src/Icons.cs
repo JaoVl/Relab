@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
-namespace LabWarp
+namespace LabRelay
 {
     // Desenhos em linha dos experimentos e dos planetas, feitos por código num quadro de 100 x 100 (y para cima).
     // L x y x y ... = linha; C x y r = círculo; A x y r de até = arco em graus; E x y rx ry giro = elipse
@@ -58,6 +58,14 @@ namespace LabWarp
         {
             return Get("cantos" + outward, () => outward ? "L 18 40 18 18 40 18; L 60 18 82 18 82 40; L 82 60 82 82 60 82; L 40 82 18 82 18 60"
                                                          : "L 18 38 38 38 38 18; L 62 18 62 38 82 38; L 82 62 62 62 62 82; L 38 82 38 62 18 62", 4);
+        }
+
+        public static Texture2D Cross() { return Get("x", () => "L 24 24 76 76; L 24 76 76 24", 7); }
+        public static Texture2D Dish() { return Get("antena", () => "A 56 56 34 135 315; L 32 80 80 32; L 56 56 70 70; C 74 74 5; L 34 30 28 10; L 12 10 50 10", 3); }
+        public static Texture2D Ship(bool lab)
+        {
+            return lab ? Get("nave lab", () => "L 36 30 36 70 64 70 64 30 36 30; L 40 70 44 82 56 82 60 70; L 40 30 44 18 56 18 60 30; L 36 50 24 50; L 64 50 76 50; L 4 38 24 38 24 62 4 62 4 38; L 76 38 96 38 96 62 76 62 76 38; L 14 38 14 62; L 86 38 86 62; C 50 50 6")
+                       : Get("nave", () => "L 38 34 38 66 62 66 62 34 38 34; L 38 50 26 50; L 62 50 74 50; L 4 38 26 38 26 62 4 62 4 38; L 74 38 96 38 96 62 74 62 74 38; L 15 38 15 62; L 85 38 85 62; A 50 92 18 215 325; L 50 66 50 74; L 44 34 50 24 56 34");
         }
 
         public static Texture2D Experiment(string id)

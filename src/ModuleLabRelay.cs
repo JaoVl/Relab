@@ -6,23 +6,23 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabWarp
+namespace LabRelay
 {
     // Linha e botões no menu da peça
-    public class ModuleLabWarp : PartModule
+    public class ModuleLabRelay : PartModule
     {
-        [KSPField(guiActive = true, guiName = "#LabWarp_name", groupName = "LabWarp", groupDisplayName = "LabWarp")]
+        [KSPField(guiActive = true, guiName = "#LabRelay_name", groupName = "LabRelay", groupDisplayName = "LabRelay")]
         public string info = "";
         float next;
 
-        [KSPEvent(guiActive = true, guiName = "#LabWarp_open", groupName = "LabWarp")]
-        public void OpenWindow() { if (LabWarpAddon.Instance != null) LabWarpAddon.Instance.Open(); }
+        [KSPEvent(guiActive = true, guiName = "#LabRelay_open", groupName = "LabRelay")]
+        public void OpenWindow() { if (LabRelayAddon.Instance != null) LabRelayAddon.Instance.Open(); }
 
-        [KSPEvent(guiActive = true, guiName = "#LabWarp_pawFull", groupName = "LabWarp")]
+        [KSPEvent(guiActive = true, guiName = "#LabRelay_pawFull", groupName = "LabRelay")]
         public void WarpFull()
         {
             var i = Labs.Read(part);
-            if (i != null && LabWarpAddon.Instance != null) LabWarpAddon.Instance.Begin(i, Goal.Full);
+            if (i != null && LabRelayAddon.Instance != null) LabRelayAddon.Instance.Begin(i, Goal.Full);
         }
         public void Update()
         {

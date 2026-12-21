@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace LabWarp
+namespace LabRelay
 {
     enum Stage { Active, Waiting, Done }
 
@@ -22,7 +22,7 @@ namespace LabWarp
     {
         public static List<Experiment> From(LabInfo i) { return i.subjects.Distinct().Select(Read).ToList(); }
 
-        static Experiment Read(string id)
+        public static Experiment Read(string id)
         {
             int at = id.IndexOf('@');
             string kind = at < 0 ? id : id.Substring(0, at), rest = at < 0 ? "" : id.Substring(at + 1);

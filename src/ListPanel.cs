@@ -1,0 +1,66 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LabRelay
+{
+    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; }
+
+    // Painel rolável da esquerda, com linhas de contorno arredondado. As duas abas usam o mesmo.
+    class ListPanel
+    {
+        const float RowH = 88, Gap = 8, W = 520;
+        public static readonly Color White = new Color32(232, 234, 240, 255), Gray = new Color32(84, 82, 92, 255);
+        static readonly Color GrayText = new Color32(118, 116, 126, 255), Glow = new Color32(62, 61, 68, 255);
+
+        public readonly TextMeshProUGUI title, count, empty;
+        public void Show(bool on) { root.gameObject.SetActive(on); }
+        readonly Transform root; readonly RectTransform content; readonly float height;
+
+        public ListPanel(Transform parent, float x, float y, float h)
+        {
+            var panel = root = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; height = h - 80;
+            title = Ui.Txt(panel, -90, h / 2 - 34, 340, 36, 26, Ui.Bright, "", TextAlignmentOptions.Left);
+            count = Ui.Txt(panel, 130, h / 2 - 34, 260, 30, 17, Ui.Dim, "", TextAlignmentOptions.Right);
+            var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>();
+            content = Ui.Node("content", view.transform, 0, 0, 536, height);
+            content.anchorMin = content.anchorMax = content.pivot = new Vector2(0.5f, 1f); content.anchoredPosition = Vector2.zero;
+            var track = Ui.Box(panel, 272, -28, 6, height, Ui.Track); var handle = Ui.Box(track.transform, 0, 0, 0, 0, Ui.Dim);
+            handle.rectTransform.anchorMin = Vector2.zero; handle.rectTransform.anchorMax = Vector2.one; handle.rectTransform.offsetMin = handle.rectTransform.offsetMax = Vector2.zero;
+            var sb = track.gameObject.AddComponent<Scrollbar>(); sb.handleRect = handle.rectTransform; sb.targetGraphic = handle; sb.direction = Scrollbar.Direction.BottomToTop;
+            var sr = view.gameObject.AddComponent<ScrollRect>(); sr.viewport = view.rectTransform; sr.content = content; sr.horizontal = false; sr.scrollSensitivity = 45;
+            sr.movementType = ScrollRect.MovementType.Clamped; sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            empty = Ui.Txt(panel, 0, 60, 460, 90, 20, Ui.Dim, "");
+        }
+
+        public Row Add(Texture2D icon, Texture2D side, string name, string place, UnityEngine.Events.UnityAction click)
+        {
+            var r = new Row(); var b = Ui.Btn(content, 0, 0, W, RowH, Color.clear, click); r.rt = (RectTransform)b.transform;
+            b.transition = Selectable.Transition.None; b.targetGraphic.canvasRenderer.SetColor(Color.white); b.targetGraphic.color = new Color(0, 0, 0, 0.004f);
+            r.rt.anchorMin = r.rt.anchorMax = new Vector2(0.5f, 1f);
+            r.fill = Ui.Round(r.rt, 0, 0, W, RowH, Color.clear, false); r.edge = Ui.Round(r.rt, 0, 0, W, RowH, White, true);
+            r.icon = Ui.Drawing(r.rt, -W / 2 + 48, 0, 60, icon); r.side = Ui.Drawing(r.rt, W / 2 - 46, 0, 56, side);
+            r.title = Ui.Txt(r.rt, 2, 23, 336, 28, 20, White, name, TextAlignmentOptions.Left);
+            r.place = Ui.Txt(r.rt, 2, -2, 336, 24, 16, White, place, TextAlignmentOptions.Left);
+            r.state = Ui.Txt(r.rt, 2, -25, 336, 22, 15, White, "", TextAlignmentOptions.Left);
+            r.bar = Ui.Box(r.rt, 0, 0, W, 3, Ui.Lime); r.bar.raycastTarget = false;
+            r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2 + 20, -RowH / 2 + 5);
+            return r;
+        }
+        public void Remove(Row r) { Object.Destroy(r.rt.gameObject); }
+        public void Fit(int rows, bool top) { content.sizeDelta = new Vector2(536, Mathf.Max(height, rows * (RowH + Gap))); if (top) content.anchoredPosition = Vector2.zero; }
+        // Desliza até a posição nova
+        public void Place(Row r, int n)
+        {
+            float target = -(RowH + Gap) * n - RowH / 2;
+            r.y = float.IsNaN(r.y) ? target : Mathf.Lerp(r.y, target, 1 - Mathf.Exp(-9 * Time.unscaledDeltaTime)); r.rt.anchoredPosition = new Vector2(-4, r.y);
+        }
+        public void Paint(Row r, Color line, bool glow, bool dim, string state, float progress)
+        {
+            bool active = progress >= 0;
+            r.edge.color = r.icon.color = r.side.color = line; r.fill.color = glow ? Glow : Color.clear;
+            r.title.color = dim ? GrayText : Ui.Bright; r.place.color = dim ? GrayText : Ui.Dim; r.state.color = active ? line : r.place.color; r.state.text = state;
+            r.bar.enabled = active; r.bar.color = line; r.bar.rectTransform.sizeDelta = new Vector2((W - 40) * Mathf.Max(0, progress), 3);
+        }
+    }
+}

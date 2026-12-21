@@ -8,4 +8,4 @@ $liq=[Drawing.PointF[]]@((&$pt 8.6 22),(&$pt 18.4 22),(&$pt 21.3 29),(&$pt 20.5 
 $g.FillPolygon((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255,120,220,120))),$liq)
 $wb=[Drawing.Brushes]::White
 foreach($x in 22,29){ $g.FillPolygon($wb,[Drawing.PointF[]]@((&$pt $x 8),(&$pt ($x+7) 13.5),(&$pt $x 19))) }
-$b.Save("$PSScriptRoot\GameData\LabWarp\Icons\icon.png"); $g.Dispose(); $b.Dispose()
+$b.Save("$PSScriptRoot\GameData\LabRelay\Icons\icon.png"); $g.Dispose(); $b.Dispose()

@@ -6,18 +6,19 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabWarp
+namespace LabRelay
 {
-    [KSPAddon(KSPAddon.Startup.FlightAndKSC, false)] public class LabWarpFlightAndKSC : LabWarpAddon { }
-    [KSPAddon(KSPAddon.Startup.TrackingStation, false)] public class LabWarpTracking : LabWarpAddon { }
+    [KSPAddon(KSPAddon.Startup.FlightAndKSC, false)] public class LabRelayFlightAndKSC : LabRelayAddon { }
+    [KSPAddon(KSPAddon.Startup.TrackingStation, false)] public class LabRelayTracking : LabRelayAddon { }
 
     // Botão na barra do jogo; liga o trabalho e a tela
-    public class LabWarpAddon : MonoBehaviour
+    public class LabRelayAddon : MonoBehaviour
     {
-        public static LabWarpAddon Instance;
+        public static LabRelayAddon Instance;
         KSP.UI.Screens.ApplicationLauncherButton button;
         LabScreen screen;
-        WarpJob job;
+        WarpJob job; Coroutine work, sending;
+        public RelayJob Relay { get; private set; } // continua com a janela fechada
 
         public bool Busy { get { return job != null && job.Running; } }
         public string LastResult { get { return job == null ? "" : job.Result; } }
@@ -43,7 +44,7 @@ namespace LabWarp
             if (button != null || !KSP.UI.Screens.ApplicationLauncher.Ready || KSP.UI.Screens.ApplicationLauncher.Instance == null) return;
             button = KSP.UI.Screens.ApplicationLauncher.Instance.AddModApplication(Open, Dismiss, null, null, null, null,
                 KSP.UI.Screens.ApplicationLauncher.AppScenes.FLIGHT | KSP.UI.Screens.ApplicationLauncher.AppScenes.MAPVIEW | KSP.UI.Screens.ApplicationLauncher.AppScenes.SPACECENTER | KSP.UI.Screens.ApplicationLauncher.AppScenes.TRACKSTATION,
-                GameDatabase.Instance.GetTexture("LabWarp/Icons/icon", false));
+                GameDatabase.Instance.GetTexture("LabRelay/Icons/icon", false));
         }
         void RemoveButton(GameScenes s)
         {
@@ -63,14 +64,16 @@ namespace LabWarp
             { Text.Show(Text.L("flying")); return; }
             Open();
             job = new WarpJob(i, g); screen.Follow(job);
-            StartCoroutine(job.Run());
+            work = StartCoroutine(job.Run());
         }
         public void StopWarp()
         {
             if (!Busy) return;
-            StopAllCoroutines();
+            if (work != null) StopCoroutine(work);
             job.Cancel();
         }
+        internal void BeginRelay(RelayJob j) { if (Relay != null && Relay.Running) return; Relay = j; sending = StartCoroutine(j.Run()); }
+        public void StopRelay() { if (Relay == null || !Relay.Running) return; if (sending != null) StopCoroutine(sending); Relay.Cancel(); }
         public void StopOrClose() { if (Busy) StopWarp(); else CloseScreen(); }
         void CloseScreen() { if (screen != null) Destroy(screen.gameObject); screen = null; if (button != null) button.SetFalse(false); }
     }

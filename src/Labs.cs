@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace LabWarp
+namespace LabRelay
 {
     // Leitura dos laboratórios: da nave carregada ou do registro de uma nave distante
     public static class Labs
@@ -110,9 +110,14 @@ namespace LabWarp
                     if (v.loaded) { foreach (var p in v.parts) { var i = Read(p); if (i != null) r.Add(i); } }
                     else if (v.protoVessel != null) { foreach (var p in v.protoVessel.protoPartSnapshots) { var i = Read(v, p); if (i != null) r.Add(i); } }
                 }
-                catch (Exception e) { Debug.LogError("[LabWarp] " + v.vesselName + ": " + e); }
+                catch (Exception e) { Debug.LogError("[LabRelay] " + v.vesselName + ": " + e); }
             }
             return r.OrderByDescending(x => x.vessel == FlightGlobals.ActiveVessel).ThenBy(x => x.vessel.vesselName).ToList();
+        }
+        public static bool Any(Vessel v)
+        {
+            if (v.loaded) return v.FindPartModulesImplementing<ModuleScienceLab>().Count > 0;
+            return v.protoVessel != null && v.protoVessel.protoPartSnapshots.Any(p => p.FindModule("ModuleScienceLab") != null);
         }
         public static LabInfo Find(uint id) { return All().FirstOrDefault(x => x.partId == id); }
     }

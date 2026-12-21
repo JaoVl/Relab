@@ -3,13 +3,17 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LabWarp
+namespace LabRelay
 {
     // Peças básicas e cores da tela
     static class Ui
     {
-        public static readonly Color Back = new Color32(16, 17, 21, 255), Card = new Color32(30, 31, 38, 255), Track = new Color32(44, 46, 56, 255),
-                                     Lime = new Color32(190, 255, 0, 255), Blue = new Color32(77, 166, 255, 255), Bright = new Color32(236, 238, 242, 255), Dim = new Color32(150, 155, 168, 255);
+        public const float RightX = 295, RightW = 1270; // coluna da direita das duas abas
+        // cinzas, botões e X tirados das imagens do ZTheme
+        public static readonly Color Back = new Color32(26, 24, 30, 255), Card = new Color32(40, 38, 45, 255), Track = new Color32(63, 61, 68, 255), Over = new Color32(107, 106, 113, 255), Down = new Color32(33, 31, 38, 255), Edge = new Color32(39, 37, 43, 255),
+                                     CloseBack = new Color32(66, 29, 30, 255), CloseOver = new Color32(104, 66, 68, 255), CloseDown = new Color32(48, 20, 21, 255), CloseMark = new Color32(226, 150, 152, 255),
+                                     Lime = new Color32(190, 255, 0, 255), Blue = new Color32(77, 166, 255, 255), Green = new Color32(82, 178, 87, 255), Orange = new Color32(255, 146, 36, 255), Red = new Color32(228, 84, 80, 255),
+                                     Bright = new Color32(236, 238, 242, 255), Dim = new Color32(158, 157, 168, 255);
         static Sprite ring, frame, plate;
 
         public static RectTransform Node(string name, Transform parent, float x, float y, float w, float h, params Type[] parts)
@@ -33,12 +37,31 @@ namespace LabWarp
         }
         public static Button Btn(Transform p, float x, float y, float w, float h, Color back, UnityEngine.Events.UnityAction click)
         {
-            var b = Round(p, x, y, w, h, back, false); b.raycastTarget = true; var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = b;
-            var cs = btn.colors; cs.normalColor = new Color(0.8f, 0.8f, 0.8f); cs.highlightedColor = Color.white; cs.pressedColor = new Color(0.6f, 0.6f, 0.6f);
-            cs.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f); cs.colorMultiplier = 1.25f; btn.colors = cs;
+            var b = Round(p, x, y, w, h, Color.white, false); b.raycastTarget = true; var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = b;
+            btn.colors = Colors(back, Over, Down);
+            if (back == Track) Round(b.transform, 0, 0, w, h, Edge, true);
             var nav = btn.navigation; nav.mode = Navigation.Mode.None; btn.navigation = nav;
             btn.onClick.AddListener(click);
             return btn;
+        }
+        // Cor parada, com o mouse em cima e apertado, como nos botões do tema
+        public static ColorBlock Colors(Color normal, Color over, Color down)
+        {
+            var c = ColorBlock.defaultColorBlock; c.normalColor = c.selectedColor = normal; c.highlightedColor = over; c.pressedColor = down;
+            c.disabledColor = new Color(normal.r, normal.g, normal.b, 0.45f); c.colorMultiplier = 1; c.fadeDuration = 0.08f;
+            return c;
+        }
+        public static RawImage Drawing(Transform p, float x, float y, float size, Texture2D t)
+        {
+            var i = Node("desenho", p, x, y, size, size, typeof(RawImage)).GetComponent<RawImage>(); i.texture = t; i.enabled = t != null; i.raycastTarget = false;
+            return i;
+        }
+        // Os quatro quadros de números, em duas linhas
+        public static TextMeshProUGUI Card4(Transform p, int n, string label)
+        {
+            var b = Round(p, 453 + n % 2 * 322, n < 2 ? -260 : -380, 310, 108, Card, false).transform;
+            Txt(b, 0, 24, 290, 28, 18, Dim, label);
+            return Txt(b, 0, -14, 290, 42, 28, Bright, "");
         }
         public static Image Ring(Transform p, float x, float y, float size, Color c)
         {
@@ -80,5 +103,17 @@ namespace LabWarp
             t.SetPixels32(px); t.Apply(true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp;
             return ring = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
+    }
+
+    // Círculo de andamento com o número no meio
+    class Dial
+    {
+        readonly Image ring; readonly TextMeshProUGUI big, small;
+        public Dial(Transform p, float x, Color c, string label)
+        {
+            ring = Ui.Ring(p, x, -354, 296, c); Ui.Txt(p, x, -302, 210, 24, 17, Ui.Dim, label);
+            big = Ui.Txt(p, x, -350, 240, 60, 52, Ui.Bright, ""); small = Ui.Txt(p, x, -400, 210, 24, 17, Ui.Dim, "");
+        }
+        public void Set(float part, string number, string below) { ring.fillAmount = part; big.text = number; small.text = below; }
     }
 }
