@@ -50,18 +50,27 @@ public class RelabTest : MonoBehaviour
         g.AddVessel(vn);
     }
     static void Refill(string n) { var i = Lab(n); var l = i.conv.part.FindModuleImplementing<ModuleScienceLab>(); l.dataStored = 750; l.storedScience = 0; l.ExperimentData.Clear(); l.ExperimentData.AddRange(new[] { "crewReport@MunSrfLandedMidlands", "mysteryGoo@MunInSpaceLow", "temperatureScan@MinmusSrfLandedFlats", "crewReport@KerbinInSpaceHigh", "evaReport@MunSrfLandedHighlands", "deployedWeatherReport@DunaSrfLanded", "surfaceSample@MunSrfLandedMidlands", "mobileMaterialsLab@MunInSpaceHigh", "seismicScan@MunSrfLandedPoles", "barometerScan@KerbinFlyingLowShores", "mysteryGoo@MinmusInSpaceLow", "gravityScan@MinmusInSpaceHighGreaterFlats", "infraredTelescope@SunInSpaceHigh", "atmosphereAnalysis@DunaFlyingLow", "surfaceSample@MinmusSrfLandedFlats" }); if (!i.conv.IsActivated) i.conv.StartResourceConverter(); }
-    // Passa o mouse na linha, marca, desmarca e envia so um
+    // Passa o mouse na linha, marca, desmarca, envia so um e descarta outro
     static int Rows(object rp, string what) { return ((System.Collections.ICollection)rp.GetType().GetProperty(what, Any).GetValue(rp, null)).Count; }
+    static string Free(object rp, int skip) { return ((System.Collections.IDictionary)F(rp, "rows")).Keys.Cast<string>().Where(k => !k.StartsWith("enviado")).Skip(skip).First(); }
+    static string Word(object rp) { return ((TMPro.TextMeshProUGUI)F(rp, "sendText")).text.Split('\n')[0]; }
+    static string Tip(object menu) { return ((TMPro.TextMeshProUGUI)F(menu, "tip")).text; }
+    static void Point(object menu, string button, bool on) { var n = on ? "OnPointerEnter" : "OnPointerExit"; M(F(menu, "on" + char.ToUpper(button[0]) + button.Substring(1)), n, new object[] { null }); M(F(menu, button), n, new object[] { null }); }
     IEnumerator Hover(object rp)
     {
-        var rows = (System.Collections.IDictionary)F(rp, "rows"); string id = rows.Keys.Cast<string>().Where(k => !k.StartsWith("enviado")).Skip(1).First(); var menu = F(rows[id], "menu"); string word = ((TMPro.TextMeshProUGUI)F(rp, "sendText")).text.Split('\n')[0];
-        T("OPCOES sem nada marcado: marcados=" + Rows(rp, "Marked") + " envia=" + Rows(rp, "Picked") + " botao=" + word);
+        var rows = (System.Collections.IDictionary)F(rp, "rows"); string id = Free(rp, 1); var menu = F(rows[id], "menu");
+        T("OPCOES sem nada marcado: marcados=" + Rows(rp, "Marked") + " envia=" + Rows(rp, "Picked") + " botao=" + Word(rp));
         M(menu, "OnPointerEnter", new object[] { null }); yield return W(0.4f); Shot("h1_opcoes"); yield return W(0.4f);
-        var only = (UnityEngine.UI.Button)F(menu, "only"); var mark = (UnityEngine.UI.Button)F(menu, "mark"); T("OPCOES aparecem=" + only.gameObject.activeInHierarchy + "/" + mark.gameObject.activeInHierarchy + " pode=" + only.interactable);
-        mark.onClick.Invoke(); yield return W(0.4f); Shot("h2_marcado"); yield return W(0.4f); T("OPCOES marcados=" + Rows(rp, "Marked") + " envia=" + Rows(rp, "Picked") + " botao=" + ((TMPro.TextMeshProUGUI)F(rp, "sendText")).text.Split('\n')[0] + " opcao=" + ((TMPro.TextMeshProUGUI)F(menu, "markText")).text);
-        mark.onClick.Invoke(); yield return W(0.3f); M(menu, "OnPointerExit", new object[] { null }); yield return W(0.3f); T("OPCOES fora: some=" + !only.gameObject.activeSelf + " marcados=" + Rows(rp, "Marked"));
-        M(menu, "OnPointerEnter", new object[] { null }); yield return W(0.3f); only.onClick.Invoke(); var j = RelabAddon.Instance.Relay; yield return W(1); Shot("h3_so_este"); T("OPCOES so este: itens=" + (j == null ? -1 : ((System.Collections.ICollection)F(j, "Items")).Count) + " certo=" + (j != null && ((System.Collections.IEnumerable)F(j, "Items")).Cast<object>().All(x => (string)F(x, "key") == id)) + " opcoes durante=" + only.gameObject.activeSelf);
+        var only = (UnityEngine.UI.Button)F(menu, "only"); var mark = (UnityEngine.UI.Button)F(menu, "mark"); var drop = (UnityEngine.UI.Button)F(menu, "drop"); T("OPCOES aparecem=" + only.gameObject.activeInHierarchy + "/" + mark.gameObject.activeInHierarchy + "/" + drop.gameObject.activeInHierarchy + " pode=" + only.interactable + " nome sem botao=" + (Tip(menu) == ""));
+        Point(menu, "only", true); yield return W(0.3f); Shot("h1b_enviar"); yield return W(0.4f); T("OPCOES nome=" + Tip(menu)); Point(menu, "only", false);
+        mark.onClick.Invoke(); yield return W(0.4f); Shot("h2_marcado"); yield return W(0.4f); Point(menu, "mark", true); yield return W(0.2f); T("OPCOES marcados=" + Rows(rp, "Marked") + " envia=" + Rows(rp, "Picked") + " botao=" + Word(rp) + " opcao=" + Tip(menu)); Point(menu, "mark", false);
+        mark.onClick.Invoke(); yield return W(0.3f); M(menu, "OnPointerExit", new object[] { null }); yield return W(0.3f); T("OPCOES fora: some=" + !only.gameObject.activeInHierarchy + " marcados=" + Rows(rp, "Marked"));
+        M(menu, "OnPointerEnter", new object[] { null }); yield return W(0.3f); only.onClick.Invoke(); var j = RelabAddon.Instance.Relay; yield return W(1); Shot("h3_so_este"); T("OPCOES so este: itens=" + (j == null ? -1 : ((System.Collections.ICollection)F(j, "Items")).Count) + " certo=" + (j != null && ((System.Collections.IEnumerable)F(j, "Items")).Cast<object>().All(x => (string)F(x, "key") == id)) + " opcoes durante=" + only.gameObject.activeInHierarchy);
         for (float w = 0; w < 40 && j != null && j.Running; w += Time.unscaledDeltaTime) yield return null; yield return W(0.6f); Shot("h4_depois"); T("OPCOES resultado " + (j == null ? "nada" : j.Result) + " sobram=" + Rows(rp, "Picked"));
+        // descartar pede dois cliques
+        var ship = (Vessel)F(rp, "ship"); string gone = Free(rp, 0); menu = F(rows[gone], "menu"); drop = (UnityEngine.UI.Button)F(menu, "drop"); int n0 = Count(ship), left = Rows(rp, "Picked");
+        M(menu, "OnPointerEnter", new object[] { null }); Point(menu, "drop", true); yield return W(0.3f); drop.onClick.Invoke(); yield return W(0.3f); Shot("h5_descartar"); yield return W(0.4f); T("OPCOES primeiro clique: aviso=" + Tip(menu) + " sobram=" + Rows(rp, "Picked") + " na nave " + n0 + "->" + Count(ship));
+        drop.onClick.Invoke(); yield return W(0.5f); Shot("h6_descartado"); yield return W(0.4f); T("OPCOES segundo clique: saiu=" + !rows.Contains(gone) + " sobram " + left + "->" + Rows(rp, "Picked") + " na nave " + n0 + "->" + Count(ship));
     }
     // Numero da ciencia e bateria, quadro a quadro, enquanto o warp trabalha
     IEnumerator Watch(string tag)
