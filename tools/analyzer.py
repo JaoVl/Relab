@@ -41,7 +41,7 @@ def mat(name, color, rough=0.5, metal=0.0, glow=None, image=None, over=False, we
 WHITE = mat('White', (0.66, 0.64, 0.59), 0.45, wear=1); DARK = mat('Dark', (0.055, 0.058, 0.065), 0.5, wear=0.8); METAL = mat('Metal', (0.36, 0.36, 0.37), 0.32, 0.6, wear=0.9)
 LIME = mat('Lime', (0.36, 0.60, 0.012), 0.45, wear=0.7); BLACK = mat('Black', (0.012, 0.012, 0.014), 0.6); VIAL = mat('Vial', (0.42, 1.0, 0.02), 0.3, glow=1.6); BLUE = mat('Vial2', (0.05, 0.55, 1.0), 0.3, glow=1.6); AMBER = mat('Vial3', (1.0, 0.36, 0.02), 0.3, glow=1.6)
 LAMP = mat('Lamp', (0.75, 0.95, 0.6), 0.4, glow=0.9); GLASS = mat('Glass', (0.5, 0.7, 0.65), 0.05, alpha=0.16)
-LABEL = mat('Label', (0.66, 0.64, 0.59), 0.45, image='label.png', over=True, wear=1); SCREEN = mat('Screen', (1, 1, 1), 0.2, image='screen.png', glow=1.0); STRIPE = mat('Stripe', (1, 1, 1), 0.5, image='stripe.png'); INTAKE = mat('IntakeLabel', (0.66, 0.64, 0.59), 0.45, image='intake.png', over=True, wear=1)
+LABEL = mat('Label', (0.66, 0.64, 0.59), 0.45, image='label.png', over=True, wear=1); SCREEN = mat('Screen', (1, 1, 1), 0.2, image='screen.png', glow=1.0); SCREEN['gloss'] = 1.0; STRIPE = mat('Stripe', (1, 1, 1), 0.5, image='stripe.png'); INTAKE = mat('IntakeLabel', (0.66, 0.64, 0.59), 0.45, image='intake.png', over=True, wear=1)
 
 # ---------- shapes
 made = []
@@ -61,14 +61,22 @@ AX = {'x': Matrix.Rotation(pi / 2, 4, 'Y'), 'y': Matrix.Rotation(pi / 2, 4, 'X')
 def tube(name, m, x, y, z, r, l, axis='y', a=0, n=20, r2=None, bevel=0.003, seg=1, **k):
     bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r if r2 is None else r2, depth=l); bm.transform(AX[axis]); bm.transform(Matrix.Translation((x, y, z)))
     return add(name, bm, m, a, bevel=bevel, seg=seg, **k)
+# ends of the drum look away from its middle; things in the window look out of it
+UP = lambda prof: 0
 # profile (radius, height) turned around an axis; closed = joins the last point to the first
-def lathe(name, m, prof, n=48, closed=False, axis='z', at=(0, 0, 0), a=0, **k):
+# inside: True = an open wall seen from within, False = seen from outside
+def lathe(name, m, prof, n=48, closed=False, axis='z', at=(0, 0, 0), a=0, inside=None, **k):
     bm = bmesh.new(); rings = []
     for r, h in prof: rings.append([bm.verts.new((r * math.cos(2 * pi * i / n), r * math.sin(2 * pi * i / n), h)) for i in range(n)] if r > 1e-6 else [bm.verts.new((0, 0, h))])
     for p, q in list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else []):
         for i in range(n):
             j = (i + 1) % n; f = [p[i % len(p)], p[j % len(p)], q[j % len(q)], q[i % len(q)]]; f = [v for n_, v in enumerate(f) if v not in f[:n_]]; bm.faces.new(f)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.transform(AX[axis]); bm.transform(Matrix.Translation(at)); return add(name, bm, m, a, **k)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
+    if inside is None and not closed: # an open cap faces away from the middle of its own height
+        f = max(bm.faces, key=lambda f: abs(f.normal.z) * f.calc_area()); flip = f.normal.z * (f.calc_center_median().z - UP(prof)) < 0
+    else: f = bm.faces[:][0]; c = f.calc_center_median(); flip = inside is not None and (f.normal.x * c.x + f.normal.y * c.y > 0) == inside
+    if flip: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.transform(AX[axis]); bm.transform(Matrix.Translation(at)); return add(name, bm, m, a, **k)
 def arc(name, m, mid, half, r0, r1, z0, z1, n=6, bevel=0.005, **k):
     bm = bmesh.new(); g = []
     for i in range(n + 1):
@@ -118,11 +126,15 @@ for a in (F, R, B, L_):
 drop(hole)
 
 # front: round window with the sample carousel inside
-lathe('Well', BLACK, [(0.1395, -0.39), (0.1395, -0.578)], 32, axis='y', at=(0, -0.968, 0)); tube('WellBack', DARK, 0, -0.392, 0, 0.142, 0.01, 'y', n=32, bevel=0)
+lathe('Well', BLACK, [(0.1395, 0.39), (0.1395, 0.578)], 32, axis='y', inside=True); tube('WellBack', DARK, 0, -0.392, 0, 0.142, 0.01, 'y', n=32, bevel=0)
 lathe('Rim', METAL, [(0.137, 0.565), (0.137, 0.592), (0.143, 0.600), (0.166, 0.600), (0.176, 0.590), (0.176, 0.565)], 40, True, axis='y')
 lathe('RimLight', LAMP, [(0.1385, 0.540), (0.1385, 0.556), (0.132, 0.556), (0.132, 0.540)], 32, True, axis='y')
 for i in range(8): t = 2 * pi * i / 8 + pi / 8; tube('RimBolt', DARK, 0.156 * math.cos(t), -0.602, 0.156 * math.sin(t), 0.0075, 0.008, 'y', n=6, bevel=0)
-lathe('GlassDisc', GLASS, [(0, 0.592), (0.07, 0.589), (0.138, 0.578)], 32, axis='y', group='glass')
+# the window's glass: a shallow cone with smooth shading, and a faint glare painted on it
+def glass_disc(r, y0, y1, n=20, x=0, z=0):
+    o = lathe('GlassDisc', GLASS, [(0, y1), (r, y0)], n, axis='y', at=(x, 0, z), group='glass', smooth=80); u = o.data.uv_layers.new(name='UVMap').data
+    for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; u[l.index].uv = ((v.x - x) / r / 2 + 0.5, (v.z - z) / r / 2 + 0.5)
+glass_disc(0.138, 0.578, 0.590)
 RY = -0.455 # the carousel turns around the Y axis through (0, RY, 0)
 lathe('Plate', METAL, [(0, 0.452), (0.124, 0.452), (0.128, 0.448), (0.128, 0.436), (0, 0.436)], 32, axis='y', group='rotor')
 lathe('Hub', LIME, [(0, 0.500), (0.020, 0.500), (0.026, 0.494), (0.030, 0.452)], 20, axis='y', group='rotor')
@@ -130,7 +142,6 @@ for i in range(6):
     r = Matrix.Rotation(2 * pi * i / 6, 4, 'Y')
     def turned(o): o.data.transform(r); return o
     turned(tube('Tube', [VIAL, BLUE, VIAL, AMBER, VIAL, BLUE][i], 0, -0.472, 0.083, 0.0165, 0.052, 'z', n=12, bevel=0.005, seg=2, group='rotor')); turned(tube('Cap', DARK, 0, -0.472, 0.049, 0.0185, 0.018, 'z', n=12, group='rotor'))
-    turned(box('Clip', METAL, 0, -0.466, 0.099, 0.044, 0.026, 0.008, bevel=0.002, group='rotor'))
 for x in (-0.208, 0.208):
     for z in (-0.13, 0.13): tube('Screw', METAL, x, -0.577, z, 0.010, 0.008, 'y', F, 8, bevel=0)
 for n, m in enumerate((VIAL, AMBER, BLUE)): tube('Led', m, 0.208, -0.577, 0.03 - 0.03 * n, 0.0075, 0.010, 'y', F, 10, bevel=0.002)

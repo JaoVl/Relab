@@ -1,6 +1,6 @@
-"""After analyzer.py, in the same namespace: atlas, bakes and the raw mesh file. BAKE = output folder."""
+"""After analyzer.py and analyzer_low.py, in the same namespace: atlas, bakes and the raw mesh file. BAKE = output folder."""
 import json, numpy as np
-SIZE = 2048
+SIZE = 2048; PIVOT = globals().get('PIVOT', (0, RY, 0))
 def use(objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
@@ -35,18 +35,28 @@ def uvarea(o):
 unit = math.sqrt(sum(uvarea(o) for o in flat) / sum(f.area for o in flat for f in o.data.polygons))
 for o in ring:
     m = o.data; d = m.uv_layers['UVMap'].data; vs = [v.co for v in m.vertices]; up = sum(v.z for v in vs) > 0; prof = []; at = 0
-    # the profile in order, by walking the first column of vertices (lathe makes ring after ring of 48)
-    col = [vs[i] for i in range(0, len(vs), 48)]; mark = [0]
+    # the profile in order, by walking the first column of vertices (lathe makes ring after ring of N_)
+    col = [vs[i] for i in range(0, len(vs), N_)]; mark = [0]
     for p, q in zip(col, col[1:] + col[:1]): mark.append(mark[-1] + math.hypot(math.hypot(q.x, q.y) - math.hypot(p.x, p.y), q.z - p.z))
     for f in m.polygons:
-        rows = {m.loops[l].vertex_index // 48 for l in f.loop_indices}; cols = {m.loops[l].vertex_index % 48 for l in f.loop_indices}; lastrow = len(col) - 1; wrap = rows == {0, lastrow}; c0 = 47 if cols == {0, 47} else min(cols)
+        rows = {m.loops[l].vertex_index // N_ for l in f.loop_indices}; cols = {m.loops[l].vertex_index % N_ for l in f.loop_indices}; lastrow = len(col) - 1; wrap = lastrow > 1 and rows == {0, lastrow}; c0 = N_ - 1 if cols == {0, N_ - 1} else min(cols)
         for l in f.loop_indices:
-            r, c = divmod(m.loops[l].vertex_index, 48); side = (c - c0) % 48; h = mark[-1] if wrap and r == 0 else mark[r]
-            d[l].uv = ((c0 % 12 + side) * 2 * pi * 0.6 / 48 * unit, h * unit)
+            r, c = divmod(m.loops[l].vertex_index, N_); side = (c - c0) % N_; h = mark[-1] if wrap and r == 0 else mark[r]
+            d[l].uv = ((c0 % (N_ // 4) + side) * 2 * pi * 0.6 / N_ * unit, h * unit)
+# sides of the panels and boxes, seen only at a slant, take half the room (moved apart so they are packed on their own)
+SLAB = ('Panel', 'Bay', 'Fins', 'Drawer', 'Foot')
+def turned_away(o):
+    m = o.data; w = np.zeros(len(m.loops) * 2, bool)
+    if kind(o) in SLAB:
+        c = sum((v.co for v in m.vertices), Vector()) / len(m.vertices); c = Vector((c.x, c.y, 0)).normalized()
+        for f in m.polygons:
+            if f.normal.dot(c) < 0.5 or kind(o) == 'Foot':
+                for l in f.loop_indices: w[2 * l:2 * l + 2] = True
+    return w
 # less room for what nobody looks at, more for what is read up close
-room = {'Trim': 0.7, 'Core': 0.12, 'WellBack': 0.3, 'Well': 0.6, 'End': 0.5, 'EndRib': 0.6, 'Bay': 0.8, 'Screen': 1.9, 'Name': 1.6, 'Name2': 1.6, 'Intake': 1.5, 'Stripe': 1.2, 'DrawerGap': 0.4}
+room = {'Core': 0.15, 'WellBack': 0.3, 'Well': 0.7, 'End': 0.45, 'Collar': 0.8, 'Trim': 0.7, 'Frame': 1.8, 'Panel': 1.1, 'Knob': 2.2, 'Tube': 1.3, 'Plate': 1.1}
 for n_, o in enumerate(solid):
-    away = 10 * (RINGS.index(kind(o)) if kind(o) in RINGS else n_ + 2); k = room.get(o.name.split('.')[0], 1.0); d = o.data.uv_layers['UVMap'].data; a = np.empty(len(d) * 2, 'f'); d.foreach_get('uv', a); a = a * k; a[0::2] += away; d.foreach_set('uv', a)
+    away = 10 * (RINGS.index(kind(o)) if kind(o) in RINGS else n_ + 2); k = room.get(o.name.split('.')[0], 1.0); d = o.data.uv_layers['UVMap'].data; a = np.empty(len(d) * 2, 'f'); d.foreach_get('uv', a); a = a * k; side = turned_away(o); a[side] = a[side] * 0.5 + 3; a[0::2] += away; d.foreach_set('uv', a)
 use(solid); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, merge_overlap=True, shape_method='CONCAVE', margin_method='FRACTION', margin=0.004); bpy.ops.object.mode_set(mode='OBJECT')
 for o in solid: o.data.materials[0] = paint[o]
 def join(name, objs):
@@ -54,30 +64,45 @@ def join(name, objs):
     d = o.modifiers.new('tri', 'TRIANGULATE'); d.keep_custom_normals = True; bpy.ops.object.modifier_apply(modifier='tri'); return o
 parts = [[o for o in solid if o['group'] == g_] for g_ in ('body', 'rotor')]; body = join('Body', parts[0]); rotor = join('Rotor', parts[1]); glass = join('Glass', glass); glass.hide_render = True
 
-S.render.engine = 'CYCLES'; bk = S.render.bake; bk.margin = 10; bk.margin_type = 'EXTEND'; bk.use_selected_to_active = False
-mats = {s.material for o in (body, rotor) for s in o.material_slots}
+S.render.engine = 'CYCLES'; bk = S.render.bake; bk.margin = 10; bk.margin_type = 'EXTEND'; 
+for o in (body, rotor): o.data.materials.clear(); o.data.materials.append(LOW)
+front = {'body': body, 'rotor': rotor}; mats = {o.data.materials[0] for o in HIGH}
+# one object per mold: the bake looks at each source object in turn
+def melt(o): use(o); bpy.ops.object.join(); return bpy.context.view_layer.objects.active
+HIGH = [melt(l_) for l_ in [[h for h in HIGH if h['group'] == g_] for g_ in front]]
+try:
+    p_ = bpy.context.preferences.addons['cycles'].preferences; p_.compute_device_type = 'OPTIX'; p_.get_devices()
+    for d_ in p_.devices: d_.use = d_.type == 'OPTIX'
+    S.cycles.device = 'GPU'
+except Exception as e_: print('CPU:', e_)
+bk.use_selected_to_active = True; bk.cage_extrusion = 0.018; bk.max_ray_distance = 0.075
 def image(name, data):
     i = bpy.data.images.get(name)
     if i: bpy.data.images.remove(i)
     i = bpy.data.images.new(name, SIZE, SIZE, alpha=False); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return i
 def bake(name, kind, data, samples, source=None):
+    import time; t0 = time.time()
     img = image(name, data); undo = []; S.cycles.samples = samples
+    t = LOW.node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = img; t.nodes.active = n; undo.append((t, n))
     for m in mats:
-        t = m.node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = img; t.nodes.active = n; undo.append((t, n)); b = next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED')
+        t = m.node_tree; b = next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED')
         if source:
             e = t.nodes.new('ShaderNodeEmission'); out = next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL'); source(t, b, e); t.links.new(e.outputs[0], out.inputs['Surface']); undo.append((t, e, out, b))
         if kind == 'NORMAL':
-            v = t.nodes.new('ShaderNodeBevel'); v.samples = 8; v.inputs['Radius'].default_value = 0.005; t.links.new(v.outputs['Normal'], b.inputs['Normal']); undo.append((t, v))
-    for k, o in enumerate((body, rotor)): use([o]); bpy.ops.object.bake(type=kind, use_clear=k == 0, margin=10, uv_layer='UVMap')
+            v = t.nodes.new('ShaderNodeBevel'); v.samples = 8; v.inputs['Radius'].default_value = 0.004; t.links.new(v.outputs['Normal'], b.inputs['Normal']); undo.append((t, v))
+    for k, (g_, o) in enumerate(front.items()):
+        for h in front.values(): h.hide_render = h is not o
+        use([o] + [h for h in HIGH if h['group'] == g_]); bpy.ops.object.bake(type=kind, use_clear=k == 0, margin=10, uv_layer='UVMap')
     for u in undo:
         if len(u) == 4: u[0].links.new(u[3].outputs[0], u[2].inputs['Surface'])
         u[0].nodes.remove(u[1])
-    img.filepath_raw = os.path.join(BAKE, name + '.png'); img.file_format = 'PNG'; img.save()
+    img.filepath_raw = os.path.join(BAKE, name + '.png'); img.file_format = 'PNG'; img.save(); print('BAKE', name, round(time.time() - t0, 1), flush=True)
 def follow(t, sock, e):
     if sock.links: t.links.new(sock.links[0].from_socket, e.inputs['Color'])
     else: e.inputs['Color'].default_value = tuple(sock.default_value)
+shine = {m.node_tree: m.get('gloss') for m in mats}
 def color(t, b, e): follow(t, b.inputs['Base Color'], e)
-def gloss(t, b, e): g = (1 - b.inputs['Roughness'].default_value) * (1.0 if b.inputs['Metallic'].default_value else 0.55); e.inputs['Color'].default_value = (g, g, g, 1)
+def gloss(t, b, e): g = shine[t] if shine.get(t) else 0.6 * (1 - b.inputs['Roughness'].default_value) * (1.0 if b.inputs['Metallic'].default_value else 0.55); e.inputs['Color'].default_value = (g, g, g, 1)
 def glow(t, b, e):
     if b.inputs['Emission Strength'].default_value > 0: follow(t, b.inputs['Emission Color'], e)
     else: e.inputs['Color'].default_value = (0, 0, 0, 1)
@@ -96,5 +121,8 @@ def dump(o, at=(0, 0, 0)):
                 seen[k] = len(r['verts']); r['verts'].append((v[0] - at[0], v[2] - at[2], v[1] - at[1])); r['normals'].append((n[0], n[2], n[1])); r['uv'].append(u); r['tangents'].append((g[0], g[2], g[1], s))
             r['tris'].append(seen[k])
     return r
-json.dump(dict(body=dump(body), rotor=dump(rotor, (0, RY, 0)), glass=dump(glass), pivot=(0, 0, RY)), open(os.path.join(BAKE, 'mesh.json'), 'w'))
-glass.hide_render = False; result = {'lost': lost}; result.update({n: (len(o.data.loop_triangles)) for n, o in (('body', body), ('rotor', rotor), ('glass', glass))})
+json.dump(dict(body=dump(body), rotor=dump(rotor, PIVOT), glass=dump(glass), pivot=(PIVOT[0], PIVOT[2], PIVOT[1])), open(os.path.join(BAKE, 'mesh.json'), 'w'))
+glass.hide_render = False
+for o in HIGH: o.hide_render = True; o.hide_set(True)
+for o in (body, rotor): o.hide_render = False
+result = {'lost': lost}; result.update({n: (len(o.data.loop_triangles)) for n, o in (('body', body), ('rotor', rotor), ('glass', glass))})

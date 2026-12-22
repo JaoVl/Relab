@@ -58,8 +58,10 @@ Send experiments from one ship to another through your satellites.
 A jar of goo does not travel by radio. Put this part on the sending vessel and Relab studies each sample before sending it, using a little time and power.
 
 <div align="center">
-<img src="docs/analyzer.png" width="800" alt="The Sample Analyzer part, with its sample carousel and its screen">
+<img src="docs/analyzer.png" width="800" alt="The two Sample Analyzer parts: one that stacks and one for the side of a ship, both with a sample carousel and a screen">
 </div>
+
+There are two of them, and one is enough: a 1.25 m part that goes in the stack, and a small one that bolts to the side of the ship.
 
 Without the part, at most this much arrives, even at 100% signal:
 
