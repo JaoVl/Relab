@@ -29,7 +29,7 @@ namespace Relab
         static Color Fade(Color c, float a) { c.a = a; return c; }
         static Vector2 V(double x, double y) { return new Vector2((float)x, (float)y); }
         public static float Phase = 0; // de 0 a 1, um ciclo do movimento: só a prévia animada (tools/manual) muda. No jogo a página fica parada
-        const float Wide = 1520, Read = 36; // letra dos textos corridos
+        const float Wide = 1520, Read = 38; // letra dos textos corridos
 
         public static void Relay(Sheet p)
         {
@@ -37,7 +37,7 @@ namespace Relab
             Map(p.Card(0, 262, Wide, 400, Space), p);
             Steps(p, -72, "manSend", "manRoute", "manGo", 236);
             Antenna(p.Card(-320, -311, 880, 210, Card), p);
-            var say = p.Card(448, -311, 624, 210, Card); Bold(say, 0, 68, 580, 52, 46, Yellow, p.L("manSignalT"), Fat); say.Text(0, -32, 580, 126, Read, Bright, p.L("manSignal"));
+            var say = p.Card(448, -311, 624, 210, Card); say.Text(0, 68, 580, 58, 53, Yellow, p.L("manSignalT")); say.Text(0, -32, 580, 126, Read, Bright, p.L("manSignal"));
             Fact(p, -384, -511, 752, 158, "symbols/shipProbe", Orange, "manTwo"); Fact(p, 384, -511, 752, 158, "symbols/bolt", Green, "manPower");
         }
         public static void Lab(Sheet p)
@@ -60,14 +60,8 @@ namespace Relab
         static void Head(Sheet p, string tab, string icon, string title, string sub)
         {
             p.Text(-600, 526, 320, 100, 96, Lime, "Relab"); var t = p.Card(-318, 526, 264, 82, Card); t.Icon(icon, -88, 0, 56, 56, Lime); t.Text(38, 0, 176, 50, 42, Lime, tab);
-            Bold(p, 312, 552, 896, 64, 60, Bright, p.L(title), Fat * 1.2f); p.Text(312, 498, 896, 44, 37, Soft, p.L(sub));
+            p.Text(312, 552, 896, 72, 68, Bright, p.L(title)); p.Text(312, 498, 896, 48, 40, Soft, p.L(sub));
         }
-        // A letra do jogo é feita de pontinhos: cópias um pouco deslocadas fecham os vãos e engrossam o traço
-        static void Bold(Sheet p, float x, float y, float w, float h, float size, Color c, string s, float grow, Sheet.Side side = Sheet.Side.Left)
-        {
-            for (int n = 0; n < 4; n++) p.Text(x + (n % 2 == 0 ? grow : -grow), y + (n < 2 ? grow : -grow), w, h, size, c, s, side);
-        }
-        const float Fat = 1.1f;
         // O número é desenhado com traço cheio: em pontinhos, desse tamanho, não dava para ler
         static void Mark(Sheet p, int n, float x, float y)
         {
@@ -79,12 +73,12 @@ namespace Relab
         static void Steps(Sheet p, float y, string a, string b, string c, float h) { Step(p, 1, -512, y, 496, h, a); Step(p, 2, 0, y, 496, h, b); Step(p, 3, 512, y, 496, h, c); }
         static void Step(Sheet p, int n, float x, float y, float w, float h, string key)
         {
-            var b = p.Card(x, y, w, h, Card); Mark(b, n, -w / 2 + 46, h / 2 - 42); Bold(b, 36, h / 2 - 42, w - 120, 52, 46, Lime, p.L(key + "T"), Fat); b.Text(0, -37, w - 40, h - 90, 40, Bright, p.L(key, p.Node));
+            var b = p.Card(x, y, w, h, Card); Mark(b, n, -w / 2 + 46, h / 2 - 42); b.Text(36, h / 2 - 42, w - 120, 58, 53, Lime, p.L(key + "T")); b.Text(2, -37, w - 28, h - 86, 41, Bright, p.L(key, p.Node));
         }
         static void Fact(Sheet p, float x, float y, float w, float h, string icon, Color c, string key)
         {
             var b = p.Card(x, y, w, h, Card); float s = Math.Min(84, h - 34), left = s + 52; b.Icon(icon, -w / 2 + 26 + s / 2, 0, s, s, c);
-            Bold(b, left / 2, h / 2 - 34, w - left - 24, 48, 42, c, p.L(key + "T"), Fat); b.Text(left / 2, -26, w - left - 24, h - 66, Read, Bright, p.L(key));
+            b.Text(left / 2, h / 2 - 34, w - left - 24, 52, 48, c, p.L(key + "T")); b.Text(left / 2, -26, w - left - 24, h - 66, Read, Bright, p.L(key));
         }
         static void Dashes(Sheet p, Vector2 a, Vector2 b, float rise, Color c, float w)
         {
@@ -188,7 +182,7 @@ namespace Relab
             b.Line(V(smart.x, y0), smart, 3, Fade(Lime, 0.6f)); b.Dot(half, 10, Bright); b.Dot(smart, 14, Lime); b.Dot(end, 10, Bright);
             b.Text(half.x + 78, half.y - 18, 120, 42, 38, Bright, "50%"); b.Text(smart.x + 84, smart.y - 34, 130, 52, 48, Lime, "85%"); b.Text(end.x - 60, end.y - 38, 120, 42, 38, Bright, "100%", Sheet.Side.Right);
             b.Text(x0 + cw - 130, y0 - 28, 260, 40, 36, Soft, p.L("manTime"), Sheet.Side.Right); b.Text(x0 + 130, y0 + ch + 26, 260, 40, 36, Soft, p.L("scienceT"));
-            float x = 428, y = h / 2 - 38; Bold(b, x, y, 620, 52, 46, Lime, p.L("manSmartT"), Fat); b.Text(x, y - 82, 620, 100, Read, Bright, p.L("manSmart")); y -= 172;
+            float x = 428, y = h / 2 - 38; b.Text(x, y, 620, 58, 53, Lime, p.L("manSmartT")); b.Text(x, y - 82, 630, 100, 36, Bright, p.L("manSmart")); y -= 172;
             string[] keys = { "goalFull", "goalHalf", "goalSmart", "goalAll" };
             for (int n = 0; n < 4; n++) { bool on = n == 2; var c = b.Card(x - 158 + n % 2 * 316, y - n / 2 * 68, 304, 58, Track); if (on) b.Frame(x - 158 + n % 2 * 316, y - n / 2 * 68, 304, 58, Lime); c.Text(0, 0, 290, 42, Read, on ? Lime : Bright, p.L(keys[n]), Sheet.Side.Center); }
         }
@@ -205,7 +199,7 @@ namespace Relab
         static readonly string[] Ids = { "crewReport", "evaReport", "atmosphereAnalysis", "temperatureScan", "barometerScan", "seismicScan", "gravityScan", "mobileMaterialsLab", "mysteryGoo", "surfaceSample" }; static readonly int[] Parts = { 100, 100, 60, 50, 50, 45, 40, 35, 30, 25 };
         static void Bars(Sheet b, Sheet p, float h)
         {
-            Bold(b, -286, h / 2 - 36, 900, 52, 46, Bright, p.L("manWithout"), Fat); b.Text(510, h / 2 - 36, 460, 48, 40, Lime, p.L("manWith"), Sheet.Side.Right); float step = (h - 74) / 5;
+            b.Text(-286, h / 2 - 36, 900, 58, 53, Bright, p.L("manWithout")); b.Text(510, h / 2 - 36, 460, 48, 40, Lime, p.L("manWith"), Sheet.Side.Right); float step = (h - 74) / 5;
             for (int n = 0; n < 10; n++)
             {
                 float x = n < 5 ? -380 : 380, y = h / 2 - 74 - step * (n % 5) - 16; var c = Parts[n] == 100 ? Lime : Parts[n] >= 45 ? Yellow : Orange; string id = Ids[n];
