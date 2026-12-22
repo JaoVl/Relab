@@ -4,7 +4,7 @@ import sys, os, json, math, re
 import numpy as np
 from PIL import Image, ImageDraw
 SS = 2; W, H = 1600 * SS, 1200 * SS
-src, out, font = sys.argv[1:4]; icons = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'GameData', 'Relab', 'Icons')
+src, out, font = sys.argv[1:4]; icons = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'GameData', 'Relab', 'PluginData')
 atlas = Image.open(os.path.join(font, 'atlas.png')).convert('L'); G = {int(k): v for k, v in json.load(open(os.path.join(font, 'glyphs.json'))).items()}
 PT, LINE, ASC, DESC = 67, 54.438, 41.875, -12.562
 def col(c, a=1): return tuple(int(round(max(0, min(1, x)) * 255)) for x in c[:3])

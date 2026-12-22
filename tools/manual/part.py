@@ -39,5 +39,5 @@ x = ((t - rad(45)) * 0.6 / wide + 0.5) * pic.shape[1]; y = (0.5 - (z - 0.028) / 
 m &= ~(on & (np.abs(t - rad(45)) * 0.6 < wide / 2) & (np.abs(z + 0.058) < 0.009))
 # the screen on the side plate, with the curve of the analysis
 x, z = flat(90, 0.577); m &= ~((np.abs(x) < 0.160) & (np.abs(z + 0.014) < 0.092)); m |= stroke(0.0065, *(on_flat(90, 0.577, *g) for g in ((-0.110, -0.060), (-0.060, -0.060), (-0.010, 0.040), (0.045, -0.060), (0.110, -0.060))))
-i = np.zeros((h // D, w // D, 4), 'u1'); i[..., :3] = 255; i[..., 3] = (m.reshape(h // D, D, w // D, D).mean((1, 3)) * 255).round(); f = os.path.join(here, '..', '..', 'GameData', 'Relab', 'Icons', 'analyzer.png'); Image.fromarray(i).save(f, optimize=True)
+i = np.zeros((h // D, w // D, 4), 'u1'); i[..., :3] = 255; i[..., 3] = (m.reshape(h // D, D, w // D, D).mean((1, 3)) * 255).round(); f = os.path.join(here, '..', '..', 'GameData', 'Relab', 'PluginData', 'analyzer.png'); Image.fromarray(i).save(f, optimize=True)
 print(i.shape, 'window at', round(-0.615 * sa, 4), round(-0.615 * ca * se, 4), 'axes', (round(ca, 3), round(-sa * se, 3)), (0, round(ce, 3)))

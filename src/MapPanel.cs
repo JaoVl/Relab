@@ -52,53 +52,59 @@ namespace Relab
         // Direções de um círculo de N lados, feitas uma vez só
         static readonly Vector2[][] rings = new Vector2[121][];
         static Vector2[] Ring(int N) { if (rings[N] == null) { var r = rings[N] = new Vector2[N]; for (int n = 0; n < N; n++) r[n] = Dir(n * Mathf.PI * 2 / N); } return rings[N]; }
-        protected override void OnPopulateMesh(VertexHelper vh)
+        protected override void UpdateGeometry()
         {
-            vh.Clear();
-            foreach (var s in built)
-            {
-                var clear = s.c; clear.a = 0; int i = vh.currentVertCount;
-                if (s.face != null)
-                {
-                    foreach (var p in s.face) vh.AddVert(p, s.c, Vector2.zero);
-                    for (int n = 2; n < s.face.Length; n++) vh.AddTriangle(i, i + n - 1, i + n);
-                    continue;
-                }
-                if (s.r > 0)
-                {
-                    const int Cap = 8; int N = Mathf.Max(24, (int)(Mathf.Abs(s.to - s.from) * 20)); float half = Mathf.Max(0, s.w - Soft) / 2, edge = (s.w + Soft) / 2;
-                    for (int n = 0; n <= N; n++)
-                    {
-                        var dir = Dir(Mathf.Lerp(s.from, s.to, n / (float)N)); int v = i + n * 4;
-                        vh.AddVert(s.a + dir * (s.r - edge), clear, Vector2.zero); vh.AddVert(s.a + dir * (s.r - half), s.c, Vector2.zero); vh.AddVert(s.a + dir * (s.r + half), s.c, Vector2.zero); vh.AddVert(s.a + dir * (s.r + edge), clear, Vector2.zero);
-                        if (n < N) for (int k = 0; k < 3; k++) { vh.AddTriangle(v + k, v + k + 1, v + k + 5); vh.AddTriangle(v + k, v + k + 5, v + k + 4); }
-                    }
-                    if (Mathf.Abs(s.to - s.from) < Mathf.PI * 2 - 0.001f) for (int e = 0; e < 2; e++) // meia-volta em cada ponta; a volta inteira não tem ponta
-                    {
-                        float at = e == 0 ? s.from : s.to, turn = e == 0 ? -Mathf.PI : Mathf.PI; var mid = s.a + Dir(at) * s.r; int v = vh.currentVertCount; vh.AddVert(mid, s.c, Vector2.zero);
-                        for (int n = 0; n <= Cap; n++) { var dir = Dir(at + turn * n / Cap); vh.AddVert(mid + dir * half, s.c, Vector2.zero); vh.AddVert(mid + dir * edge, clear, Vector2.zero); }
-                        for (int n = 0; n < Cap; n++) { int p = v + 1 + n * 2; vh.AddTriangle(v, p, p + 2); vh.AddTriangle(p, p + 1, p + 3); vh.AddTriangle(p, p + 3, p + 2); }
-                    }
-                    continue;
-                }
-                if (s.a == s.b) // ponto redondo
-                {
-                    int N = Mathf.Clamp((int)(s.w * 0.8f), 20, 120); var ring = Ring(N); vh.AddVert(s.a, s.c, Vector2.zero);
-                    for (int n = 0; n < N; n++)
-                    {
-                        var dir = ring[n]; int p = i + 1 + n * 2, q = i + 1 + (n + 1) % N * 2;
-                        var mid = s.c; if (s.glow) mid.a = (byte)(mid.a * 0.3f); vh.AddVert(s.a + dir * (s.glow ? s.w * 0.4f : s.w - Soft / 2), mid, Vector2.zero); vh.AddVert(s.a + dir * (s.w + Soft / 2), clear, Vector2.zero);
-                        vh.AddTriangle(i, p, q); vh.AddTriangle(p, p + 1, q + 1); vh.AddTriangle(p, q + 1, q);
-                    }
-                    continue;
-                }
-                var d = s.b - s.a; if (d.sqrMagnitude < 1e-6f) continue;
-                var side = new Vector2(-d.y, d.x).normalized; float inner = Mathf.Max(0, s.w - Soft) / 2, outer = (s.w + Soft) / 2;
-                for (int k = 0; k < 2; k++)
-                { var e = k == 0 ? s.a : s.b; vh.AddVert(e - side * outer, clear, Vector2.zero); vh.AddVert(e - side * inner, s.c, Vector2.zero); vh.AddVert(e + side * inner, s.c, Vector2.zero); vh.AddVert(e + side * outer, clear, Vector2.zero); }
-                for (int n = 0; n < 3; n++) { vh.AddTriangle(i + n, i + n + 1, i + n + 5); vh.AddTriangle(i + n, i + n + 5, i + n + 4); }
-            }
+            Brush.Begin(); for (int n = 0; n < built.Count; n++) Shape(built[n]);
+            Brush.End(canvasRenderer, false);
         }
+        static void Shape(Seg s)
+        {
+            var clear = s.c; clear.a = 0; int i = Brush.Count; float x = s.a.x, y = s.a.y;
+            if (s.face != null)
+            {
+                if (!Brush.Room(s.face.Length, s.face.Length)) return;
+                foreach (var p in s.face) Brush.Point(p.x, p.y, s.c);
+                for (int n = 2; n < s.face.Length; n++) Brush.Tri(i, i + n - 1, i + n);
+                return;
+            }
+            if (s.r > 0)
+            {
+                // pedaços do tamanho que o olho pede: arco pequeno não precisa de muitos
+                const int Cap = 8; float angle = s.to - s.from, half = Mathf.Max(0, s.w - Soft) / 2, edge = (s.w + Soft) / 2; int N = Mathf.Clamp((int)(Mathf.Abs(angle) * s.r / 7), 8, 140);
+                if (!Brush.Room((N + 1) * 4 + 2 * (Cap * 2 + 3), N * 6 + Cap * 6)) return;
+                float r0 = s.r - edge, r1 = s.r - half, r2 = s.r + half, r3 = s.r + edge, cs = Mathf.Cos(angle / N), sn = Mathf.Sin(angle / N); var d = Dir(s.from);
+                for (int n = 0; n <= N; n++)
+                {
+                    Brush.Point(x + d.x * r0, y + d.y * r0, clear); Brush.Point(x + d.x * r1, y + d.y * r1, s.c); Brush.Point(x + d.x * r2, y + d.y * r2, s.c); Brush.Point(x + d.x * r3, y + d.y * r3, clear);
+                    if (n < N) Strip(i + n * 4); d = new Vector2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+                }
+                if (Mathf.Abs(angle) < Mathf.PI * 2 - 0.001f) for (int e = 0; e < 2; e++) // meia-volta em cada ponta; a volta inteira não tem ponta
+                {
+                    float at = e == 0 ? s.from : s.to, turn = e == 0 ? -Mathf.PI : Mathf.PI; var mid = s.a + Dir(at) * s.r; int v = Brush.Count; Brush.Point(mid.x, mid.y, s.c);
+                    for (int n = 0; n <= Cap; n++) { d = Dir(at + turn * n / Cap); Brush.Point(mid.x + d.x * half, mid.y + d.y * half, s.c); Brush.Point(mid.x + d.x * edge, mid.y + d.y * edge, clear); }
+                    for (int n = 0; n < Cap; n++) { int p = v + 1 + n * 2; Brush.Tri(v, p, p + 2); Brush.Tri(p, p + 1, p + 3); Brush.Tri(p, p + 3, p + 2); }
+                }
+                return;
+            }
+            if (s.a == s.b) // ponto redondo
+            {
+                int N = Mathf.Clamp((int)(s.w * 0.8f), s.w < 6 ? 12 : 20, 120); if (!Brush.Room(1 + N * 2, N * 3)) return;
+                var ring = Ring(N); var mid = s.c; if (s.glow) mid.a = (byte)(mid.a * 0.3f); float inner = s.glow ? s.w * 0.4f : s.w - Soft / 2, outer = s.w + Soft / 2; Brush.Point(x, y, s.c);
+                for (int n = 0; n < N; n++)
+                {
+                    var d = ring[n]; int p = i + 1 + n * 2, q = n == N - 1 ? i + 1 : p + 2;
+                    Brush.Point(x + d.x * inner, y + d.y * inner, mid); Brush.Point(x + d.x * outer, y + d.y * outer, clear);
+                    Brush.Tri(i, p, q); Brush.Tri(p, p + 1, q + 1); Brush.Tri(p, q + 1, q);
+                }
+                return;
+            }
+            var way = s.b - s.a; if (way.sqrMagnitude < 1e-6f || !Brush.Room(8, 6)) return;
+            var side = new Vector2(-way.y, way.x).normalized; var near = side * (Mathf.Max(0, s.w - Soft) / 2); var far = side * ((s.w + Soft) / 2);
+            Brush.Point(x - far.x, y - far.y, clear); Brush.Point(x - near.x, y - near.y, s.c); Brush.Point(x + near.x, y + near.y, s.c); Brush.Point(x + far.x, y + far.y, clear); x = s.b.x; y = s.b.y;
+            Brush.Point(x - far.x, y - far.y, clear); Brush.Point(x - near.x, y - near.y, s.c); Brush.Point(x + near.x, y + near.y, s.c); Brush.Point(x + far.x, y + far.y, clear); Strip(i);
+        }
+        // Os seis triângulos entre uma fileira de quatro pontos e a seguinte
+        static void Strip(int v) { for (int k = 0; k < 3; k++) { Brush.Tri(v + k, v + k + 1, v + k + 5); Brush.Tri(v + k, v + k + 5, v + k + 4); } }
     }
 
     // Mapa pequeno: uma câmera própria olha os planetas em escala. Arrastar gira, a roda do mouse aproxima.
@@ -121,7 +127,7 @@ namespace Relab
             var shape = Ui.Round(parent, x, y, w, h, Color.white, false); shape.gameObject.AddComponent<Mask>().showMaskGraphic = false; // recorta com cantos redondos
             var img = Ui.Node("mapa", shape.transform, 0, 0, w, h, typeof(RawImage));
             var m = img.gameObject.AddComponent<MapPanel>(); m.rt = img;
-            m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = 8; img.GetComponent<RawImage>().texture = m.tex;
+            m.tex = new RenderTexture((int)w, (int)h, 24); m.tex.antiAliasing = Ui.Weak ? 2 : 4; img.GetComponent<RawImage>().texture = m.tex;
             m.cam = new GameObject("RelabMapa", typeof(Camera)).GetComponent<Camera>(); m.cam.enabled = false; m.cam.targetTexture = m.tex; m.cam.fieldOfView = 40;
             m.cam.cullingMask = 1 << Globe.Layer; m.cam.renderingPath = RenderingPath.Forward; m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(9, 8, 12, 255); m.cam.aspect = w / h;
             m.lamp = new GameObject("luz").AddComponent<Light>(); m.lamp.transform.SetParent(m.cam.transform, false); m.lamp.transform.localRotation = Quaternion.Euler(12, 18, 0);
@@ -131,6 +137,7 @@ namespace Relab
             m.bodyName = Ui.Txt(img, 0, 0, 300, 30, 25, Ui.Dim, ""); m.otherName = Ui.Txt(img, 0, 0, 300, 30, 25, Ui.Dim, ""); m.shipName = Ui.Txt(img, 0, 0, 460, 34, 31, Ui.Lime, ""); m.destName = Ui.Txt(img, 0, 0, 460, 34, 31, Ui.Bright, "");
             return m;
         }
+        void OnDisable() { if (tex != null) tex.Release(); dirty = true; } // a aba escondida não segura memória da placa de vídeo
         void OnDestroy() { Clear(); if (cam != null) { cam.targetTexture = null; Destroy(cam.gameObject); } if (tex != null) { tex.Release(); Destroy(tex); } }
         void Clear() { foreach (var g in globes) g.Destroy(); globes.Clear(); solid.Clear(); }
 
@@ -595,9 +602,18 @@ namespace Relab
         }
         void Trace(Orbit o, Color c, float w)
         {
-            shape = Shape.Orbit; path = o; closed = o.eccentricity < 1; start = Planetarium.GetUniversalTime(); end = Math.Min(o.EndUT, start + 86400 * 30); Stroke(160, c, w);
+            shape = Shape.Orbit; path = o; closed = o.eccentricity < 1; start = Planetarium.GetUniversalTime(); end = Math.Min(o.EndUT, start + 86400 * 30);
+            // a elipse sai de três pontos dela: perguntar ao jogo por cada um dos 160 custa bem mais
+            if (closed) { Vector3d a = o.getPositionFromEccAnomaly(0), b = o.getPositionFromEccAnomaly(Math.PI); ovalMid = (a + b) / 2; ovalX = (a - b) / 2; ovalY = o.getPositionFromEccAnomaly(Math.PI / 2) - ovalMid; }
+            Stroke(Turns, c, w);
         }
-        Vector3d Spot(Orbit o, bool closed, double now, double end, double t) { var w = closed ? o.getPositionFromEccAnomaly(2 * Math.PI * t) : o.getPositionAtUT(now + (end - now) * t); return o.referenceBody == Planetarium.fetch.Sun ? w - home : Rel(w); }
+        const int Turns = 160; static Vector2d[] circle; Vector3d ovalMid, ovalX, ovalY;
+        Vector3d Oval(double t)
+        {
+            if (circle == null) { circle = new Vector2d[Turns + 1]; for (int k = 0; k <= Turns; k++) circle[k] = new Vector2d(Math.Cos(2 * Math.PI * k / Turns), Math.Sin(2 * Math.PI * k / Turns)); }
+            double at = t * Turns; int n = (int)(at + 0.5); var c = Math.Abs(at - n) < 1e-9 ? circle[n] : new Vector2d(Math.Cos(2 * Math.PI * t), Math.Sin(2 * Math.PI * t)); return ovalMid + ovalX * c.x + ovalY * c.y;
+        }
+        Vector3d Spot(Orbit o, bool closed, double now, double end, double t) { var w = closed ? Oval(t) : o.getPositionAtUT(now + (end - now) * t); return o.referenceBody == Planetarium.fetch.Sun ? w - home : Rel(w); }
         // Planetas próprios do mapa, ligados só durante a foto, com a luz vindo de perto da câmera: o lado visível aparece inteiro
         void Photo(Vector3 center)
         {

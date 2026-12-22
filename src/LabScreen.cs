@@ -45,7 +45,7 @@ namespace Relab
                 | ControlTypes.MAP_TOGGLE | ControlTypes.KSC_FACILITIES | ControlTypes.TRACKINGSTATION_ALL, Lock);
         }
         public void Follow(WarpJob j) { Tab(0); lab.Follow(j); }
-        public void Highlight(string id) { lab.Highlight(id); }
+        public void Highlight(string id) { if (lab != null) lab.Highlight(id); }
 
         void Build()
         {
@@ -66,17 +66,25 @@ namespace Relab
             var size = Ui.Btn(win, right - 96, 486, 56, 52, Ui.Track, () => { full = !full; PlayerPrefs.SetInt(FullKey, full ? 1 : 0); PlayerPrefs.Save(); Resize(); });
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
-            pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
+            slot = win.childCount; pages = new IPage[2]; Page(addon.Busy ? 0 : tab);
             title = Ui.Txt(win, Ui.RightX, 500, 950, 66, 60, Ui.Bright, ""); title.enableWordWrapping = false; phase = Ui.Txt(win, Ui.RightX, 461, 950, 34, 30, Ui.Dim, "");
             atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Txt(win, -238, 486, 100, 44, 40, Ui.Bright, "", TextAlignmentOptions.Left);
             Tab(addon.Busy ? 0 : tab);
         }
+        // Cada aba só é montada quando a pessoa entra nela: a janela abre na metade do tempo, e quem usa uma só não paga pela outra
+        int slot;
+        void Page(int n)
+        {
+            if (pages[n] != null) return;
+            if (n == 0) pages[0] = lab = new LabPage(addon, win); else pages[1] = relay = new RelayPage(addon, win);
+            pages[n].Root.SetSiblingIndex(slot);
+        }
         public void Tab(int n)
         {
-            tab = n; if (n == 0) relay.Dismiss();
+            tab = n; Page(n); if (n == 0 && relay != null) relay.Dismiss();
             for (int k = 0; k < 2; k++)
             {
-                pages[k].Root.gameObject.SetActive(k == n); tabs[k].colors = k == n ? Ui.Colors(Ui.Down, Ui.Down, Ui.Down) : Ui.Colors(Ui.Track, Ui.Over, Ui.Down);
+                if (pages[k] != null) pages[k].Root.gameObject.SetActive(k == n); tabs[k].colors = k == n ? Ui.Colors(Ui.Down, Ui.Down, Ui.Down) : Ui.Colors(Ui.Track, Ui.Over, Ui.Down);
                 tabIcons[k].color = tabText[k].color = k == n ? Ui.Lime : Ui.Dim;
             }
             next = 0; Update();
@@ -90,6 +98,7 @@ namespace Relab
         void Update()
         {
             if (addon == null || pages == null) return;
+            Ui.Clock();
             var page = pages[tab]; bool busy = addon.Busy;
             if (Time.unscaledTime >= next) { next = Time.unscaledTime + 1; page.Read(); }
             page.Update(title, phase); var rd = ResearchAndDevelopment.Instance; atom.enabled = science.enabled = rd != null; if (rd != null && rd.Science != points) science.text = (points = rd.Science).ToString("N0"); // total de ciência do jogador

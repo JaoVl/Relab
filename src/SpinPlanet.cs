@@ -30,18 +30,18 @@ namespace Relab
                 float lat = (y / (float)Down - 0.5f) * Mathf.PI, lon = (Mathf.Clamp(x, 0, Across) / (float)Across - 0.5f) * Mathf.PI; grid[n++] = new Vector2(Mathf.Cos(lat) * Mathf.Sin(lon), Mathf.Sin(lat));
             }
         }
-        protected override void OnPopulateMesh(VertexHelper vh)
+        protected override void UpdateGeometry()
         {
-            vh.Clear(); if (map == null) return; drawn = spin; if (grid == null) Grid();
-            float r = rectTransform.sizeDelta.x / 2 * core; Color32 full = color, clear = color; clear.a = 0;
+            Brush.Begin(); int row = Across + 3; if (map == null || !Brush.Room(row * (Down + 1), (row - 1) * Down * 2)) { Brush.End(canvasRenderer, true); return; }
+            drawn = spin; if (grid == null) Grid(); float r = rectTransform.sizeDelta.x / 2 * core; Color32 full = color, clear = color; clear.a = 0;
             for (int y = 0; y <= Down; y++)
                 for (int x = -1; x <= Across + 1; x++) // as colunas de fora são só a borda macia
                 {
-                    bool edge = x < 0 || x > Across; float u = Mathf.Clamp(x, 0, Across) / (float)Across * 0.5f + 0.25f;
-                    vh.AddVert(grid[y * (Across + 3) + x + 1] * (edge ? r + Soft : r), edge ? clear : full, new Vector2(u - spin, y / (float)Down));
+                    bool edge = x < 0 || x > Across; float u = Mathf.Clamp(x, 0, Across) / (float)Across * 0.5f + 0.25f, big = edge ? r + Soft : r; var p = grid[y * row + x + 1];
+                    Brush.Point(p.x * big, p.y * big, edge ? clear : full, u - spin, y / (float)Down);
                 }
-            int row = Across + 3;
-            for (int y = 0; y < Down; y++) for (int x = 0; x < row - 1; x++) { int i = y * row + x; vh.AddTriangle(i, i + row, i + row + 1); vh.AddTriangle(i, i + row + 1, i + 1); }
+            for (int y = 0; y < Down; y++) for (int x = 0; x < row - 1; x++) { int i = y * row + x; Brush.Tri(i, i + row, i + row + 1); Brush.Tri(i, i + row + 1, i + 1); }
+            Brush.End(canvasRenderer, true);
         }
     }
 }

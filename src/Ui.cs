@@ -30,7 +30,13 @@ namespace Relab
         }
         // Camada própria: o que muda aqui dentro não obriga o jogo a remontar a janela inteira. Só para o que não recebe clique.
         public static void Layer(Component c) { var k = c.gameObject.AddComponent<Canvas>(); k.overrideSorting = false; k.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent; }
-        public const float Beat = 0.032f; // textos e listas mudam no máximo 30 vezes por segundo; o que se move continua a cada quadro
+        // Textos e listas mudam no máximo 30 vezes por segundo; o que se move continua a cada quadro.
+        // Num computador lento o ritmo cai junto com os quadros, até 8 vezes por segundo: senão tudo seria refeito em todo quadro, justo onde pesa mais
+        public static float Beat { get; private set; }
+        static float pace = 0.016f; static Ui() { Beat = 0.032f; }
+        public static void Clock() { pace = Mathf.Lerp(pace, Mathf.Min(0.1f, Time.unscaledDeltaTime), 0.05f); Beat = pace < 0.02f ? 0.032f : Mathf.Clamp(pace * 2.6f, 0.032f, 0.125f); }
+        // Placa de vídeo com pouca memória: o mapa usa imagens menores
+        public static readonly bool Weak = SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize < 2100;
         public static Image Box(Transform p, float x, float y, float w, float h, Color c)
         { var i = Node("box", p, x, y, w, h, typeof(Image)).GetComponent<Image>(); i.color = c; return i; }
         // A fonte pontilhada do menu do jogo, em toda a tela; a hierarquia vem só do tamanho

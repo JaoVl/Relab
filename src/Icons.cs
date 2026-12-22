@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Relab
 {
-    // Símbolos e planetas prontos na pasta Icons. Só planeta de outro mod é desenhado aqui, num quadro de 100 x 100 (y para cima):
+    // Símbolos e planetas prontos na pasta PluginData, que o jogo não carrega sozinho: cada imagem só ocupa memória depois de usada, e uma vez só. Só planeta de outro mod é desenhado aqui, num quadro de 100 x 100 (y para cima):
     // C x y r = círculo, L = linha
     static class Icons
     {
@@ -36,12 +36,12 @@ namespace Relab
         public static Texture2D Planet(string name) { return File("planets/" + name) ?? Get("p:" + name, () => Invent(name)); }
         public static Texture2D BigPlanet(string name) { return File("planets/" + name) ?? Get("grande:" + name, () => Invent(name), 0.8f, 512); } // maior e com traço mais fino
 
-        // Desenho pronto da pasta Icons: branco com transparência, para receber qualquer cor
+        // Desenho pronto da pasta PluginData: branco com transparência, para receber qualquer cor
         public static Texture2D File(string name)
         {
             Texture2D t; if (cache.TryGetValue("arquivo:" + name, out t) && t != null) return t;
-            var f = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/Icons/" + name + ".png"); if (!System.IO.File.Exists(f)) return null;
-            t = new Texture2D(2, 2, TextureFormat.RGBA32, true); t.LoadImage(System.IO.File.ReadAllBytes(f)); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; return cache["arquivo:" + name] = t;
+            var f = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/PluginData/" + name + ".png"); if (!System.IO.File.Exists(f)) return null;
+            t = new Texture2D(2, 2, TextureFormat.RGBA32, true); t.LoadImage(System.IO.File.ReadAllBytes(f), true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; return cache["arquivo:" + name] = t;
         }
         // Planeta de outro mod: crateras sorteadas pelo nome, sempre iguais para o mesmo planeta
         static string Invent(string name)
@@ -98,7 +98,7 @@ namespace Relab
             }
             var px = new Color32[Size * Size];
             for (int n = 0; n < px.Length; n++) px[n] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01((pen - Mathf.Sqrt(best[n])) / k + 0.5f)));
-            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true); t.SetPixels32(px); t.Apply(true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; t.mipMapBias = -0.4f;
+            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true); t.SetPixels32(px); t.Apply(true, true); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; t.mipMapBias = -0.4f;
             return t;
         }
     }

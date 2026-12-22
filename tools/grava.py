@@ -2,7 +2,7 @@
 # "Grupo" = tudo que acaba virando uma bolha que chega ao átomo. Trechos seguidos se sobrepõem, então o loop não tem emenda.
 import math,struct,sys
 import junta
-L=12*60; ARQ='wip/GameData/Relab/Icons/bubbles.bin'
+L=12*60; ARQ='wip/GameData/Relab/PluginData/bubbles.bin'
 def roda(seed):
     junta.VOLTA=10**9; w=junta.Mundo(seed); w.raio=40; tr={}; toque={}; k=0
     while k<60*45:

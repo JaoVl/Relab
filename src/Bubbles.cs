@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Relab
 {
-    // Bolhas de refrigerante do painel do laboratório. É uma animação gravada (Icons/bubbles.bin, feita por tools/grava.py), que se repete sem emenda.
+    // Bolhas de refrigerante do painel do laboratório. É uma animação gravada (PluginData/bubbles.bin, feita por tools/grava.py), que se repete sem emenda.
     // Cada grupo da gravação é a história inteira de uma bolha que chega ao átomo, com todas as que se juntaram nela; por isso dá para saber quantas faltam.
     // Medidas no painel, com o centro no zero; 30 quadros por segundo.
     class Bubbles
@@ -40,7 +40,7 @@ namespace Relab
         public Bubbles() { if (tape == null) Read(); }
         static void Read()
         {
-            tape = new Group[0]; var f = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/Icons/bubbles.bin");
+            tape = new Group[0]; var f = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/PluginData/bubbles.bin");
             try
             {
                 using (var r = new BinaryReader(File.OpenRead(f)))

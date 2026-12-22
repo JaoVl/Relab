@@ -38,7 +38,7 @@ namespace Relab
             catch (Exception e) { retry = Time.unscaledTime + 30; Debug.LogWarning("[Relab] textura de " + body.bodyName + ": " + (e.InnerException ?? e).Message); }
             if (t == null) { if (tries >= 40 && !told) { told = true; Text.Log("planeta sem textura: " + body.bodyName); } return; }
             if (copy != null) { copy.Release(); UnityEngine.Object.Destroy(copy); }
-            copy = new RenderTexture(Mathf.Min(t.width, 4096), Mathf.Min(t.height, 2048), 0, RenderTextureFormat.ARGB32);
+            copy = new RenderTexture(Mathf.Min(t.width, Ui.Weak ? 1024 : 2048), Mathf.Min(t.height, Ui.Weak ? 512 : 1024), 0, RenderTextureFormat.ARGB32);
             copy.useMipMap = true; copy.autoGenerateMips = true; copy.wrapMode = TextureWrapMode.Repeat; copy.filterMode = FilterMode.Trilinear; copy.anisoLevel = 4;
             var before = RenderTexture.active; Graphics.Blit(t, copy); RenderTexture.active = before;
             copies[body.bodyName] = copy; own.mainTexture = copy; own.color = Color.white; Text.Log("textura de " + body.bodyName + ": " + t.name + " " + t.width + "x" + t.height);

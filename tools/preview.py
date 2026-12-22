@@ -11,7 +11,7 @@ import argparse, math, os, shutil, struct, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ICONS = os.path.join(REPO, "GameData", "Relab", "Icons")
+ICONS = os.path.join(REPO, "GameData", "Relab", "PluginData")
 
 # panel and output
 PW, PH = 1270, 296
