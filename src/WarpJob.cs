@@ -44,7 +44,7 @@ namespace Relab
         static double Now { get { return Planetarium.GetUniversalTime(); } }
 
         // ---- fim ----
-        void Finish(string result, string text) { boost.Restore(); Result = result; Phase = text; Running = false; Text.Log(text); }
+        void Finish(string result, string text) { boost.Restore(); LabWriter.Release(); Result = result; Phase = text; Running = false; Text.Log(text); }
         // Interrompido no meio: a conta do período que passou não pode se perder
         public void Cancel()
         {
@@ -54,7 +54,7 @@ namespace Relab
             Finish("parado", Text.L("canceled"));
         }
         // A cena está fechando: só devolve o warp
-        public void Abandon() { boost.Restore(); Running = false; }
+        public void Abandon() { boost.Restore(); LabWriter.Release(); Running = false; }
         void SettleNow()
         {
             var i = Labs.Find(id);
@@ -100,10 +100,10 @@ namespace Relab
                 if (goal != Goal.Full && (done || i.stored >= i.cap * 0.9))
                 {
                     Phase = Text.L(done ? "phLast" : "phSend");
-                    if (i.autoSend) { yield return new WaitForSecondsRealtime(0.4f); LabWriter.SendDirect(i); }
-                    else if (i.canSend && i.stored >= 1)
+                    if (i.canSend && i.stored >= 1)
                     {
-                        var lab = LabWriter.Lab(i); string text = Phase; float before = lab.storedScience;
+                        // sai pela antena, com o tempo acelerado; o envio automático de outro mod espera, para não levar a ciência no meio
+                        var lab = LabWriter.Lab(i); string text = Phase; float before = lab.storedScience; LabWriter.Hold(lab);
                         for (int attempt = 0; attempt < 3; attempt++)
                         {
                             if (attempt > 0 || LabWriter.Battery(lab.vessel) < 0.5)
@@ -119,7 +119,9 @@ namespace Relab
                             if (lab == null || lab.storedScience < before - 0.5f) break;
                             Text.Log("envio nao terminou, tentativa " + (attempt + 1));
                         }
+                        LabWriter.Release(); if (lab != null && lab.storedScience < before - 0.5f) Text.Log("enviada " + (before - lab.storedScience).ToString("F0") + " pela antena");
                     }
+                    i = Labs.Find(id); if (i != null && i.autoSend && i.stored >= i.cap * 0.5) LabWriter.SendDirect(i); // sem antena que dê conta, vale o envio direto que o jogador já usa
                     i = Labs.Find(id);
                     if (i == null) { Finish("sumiu", Text.L("canceled")); yield break; }
                     Mark(i, i.data);

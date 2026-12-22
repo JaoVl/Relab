@@ -19,13 +19,22 @@ namespace Relab
         public float Reach = 132; public bool Flow; // o átomo pega quem chega a "Reach" dele; "Flow" = saem bolhas novas
         public int Touches { get; private set; }
         public int Left { get { int n = 0; foreach (var l in live) if (!l.caught) n++; return n; } } // quantas ainda vão encostar
-        // O que o laboratório faz embarca na próxima bolha que nasce. O que está no caminho se divide por igual entre as que faltam chegar:
-        // cada uma que encosta entrega a parte dela e a última fecha a conta. Serve para qualquer tamanho de laboratório, qualquer meta e qualquer warp.
-        double waitSci, waitPart, waySci, wayPart, gotSci, gotPart;
-        public void Load(double sci, double part) { waitSci += sci; waitPart += part; }
-        public void Unload(out double sci, out double part) { sci = gotSci; part = gotPart; gotSci = gotPart = 0; }
-        public void Forget() { waitSci = waitPart = waySci = wayPart = gotSci = gotPart = 0; }
-        void Board() { waySci += waitSci; wayPart += waitPart; waitSci = waitPart = 0; }
+        // Segundos até a última encostar, sem nenhuma nova: a contagem na tela termina junto com ela
+        public float Last
+        {
+            get
+            {
+                float far = 0;
+                foreach (var l in live)
+                {
+                    if (l.caught) continue; var t = l.group.tracks[0]; int n = Mathf.Max(t.air, 0);
+                    while (n < t.at.Length - 1 && ((Vector2)t.at[n] - Atom).magnitude >= Reach + t.at[n].z * 0.5f) n++;
+                    far = Mathf.Max(far, l.from + t.start + n - clock);
+                }
+                return far / (30 * Rest);
+            }
+        }
+        public const float Rest = 2.2f; // ritmo das que sobraram quando nenhuma nova sai
         readonly List<Live> live = new List<Live>(); float clock, turn; int next; bool flowing;
 
         public Bubbles() { if (tape == null) Read(); }
@@ -61,20 +70,19 @@ namespace Relab
             flowing = Flow;
             while (Flow && clock >= turn + tape[next].start)
             {
-                live.Add(new Live { group = tape[next], from = turn }); Board(); if (++next < tape.Length) continue;
+                live.Add(new Live { group = tape[next], from = turn }); if (++next < tape.Length) continue;
                 next = 0; turn += loop;
             }
-            int left = Left; if (!Flow && left > 0) Board(); // parou: o que sobrou vai com as que ainda estão no caminho
             float pull = Mathf.Pow(0.78f, seconds * 60), shrink = Mathf.Pow(0.86f, seconds * 60); Vector3 atom = Atom;
             foreach (var l in live)
             {
                 if (l.caught) { float r = l.at.z * shrink; l.at = atom + (l.at - atom) * pull; l.at.z = r; continue; }
                 int i; var t = l.group.tracks[0]; Vector3 p; if (!At(l, t, true, out p, out i) || i < t.air || ((Vector2)p - Atom).magnitude >= Reach + p.z * 0.5f) continue;
-                l.caught = true; l.at = p; Touches++; double s = waySci / left, q = wayPart / left; gotSci += s; gotPart += q; waySci -= s; wayPart -= q; left--;
+                l.caught = true; l.at = p; Touches++;
             }
             live.RemoveAll(l => l.caught && l.at.z < 0.6f);
         }
-        public void Clear() { live.Clear(); Forget(); flowing = false; next = 0; }
+        public void Clear() { live.Clear(); flowing = false; next = 0; }
         bool At(Live l, Track t, bool stay, out Vector3 p, out int i)
         {
             float f = clock - l.from - t.start; p = Vector3.zero; i = (int)f; if (f < 0 || t.at.Length == 0) return false;

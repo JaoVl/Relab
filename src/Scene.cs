@@ -12,7 +12,8 @@ namespace Relab
         const float W = Ui.RightW, H = 296;
         readonly MapLines lines; readonly RawImage flask, atom; readonly TextMeshProUGUI done, stored, speed, time, perDay;
         readonly Ease pace = new Ease(1.6f), glow = new Ease(1.2f), lit = new Ease(1.2f); float spin, size = 0.3f, speedUp, from = 1, clock, beat; int seen; object shown; Turn turn; readonly Bubbles bubbles = new Bubbles();
-        double part, sci, top, topPart, runSci, runPart; bool swap; // o que as bolhas já trouxeram; "run" = o número na tela, que corre até lá sem saltar; "top" = o mais cheio que o laboratório ficou; "swap" = a ciência já saiu dele
+        readonly Tally tally = new Tally(); bool wait; // "wait" = o frasco começou agora e nenhuma bolha chegou ao átomo
+        public double Data { get { return tally.Data; } } // os dados que restam, no mesmo passo do resto do painel
 
         float whirl, slip, slipSpeed; int failures; // giro do envio, em graus por segundo, e a mola de quando ele falha
         enum Turn { Grow, Leave, Arrive } // o átomo cresce com a ciência guardada; quando ela é retirada, sai por cima e desce outro vazio
@@ -31,32 +32,25 @@ namespace Relab
         {
             this.speed.text = speed; this.time.text = time; this.perDay.text = perDay;
         }
-        // "rate" = ritmo das bolhas; zero = não está processando, e nenhuma nova sobe. "upload" = o envio da ciência pela antena.
-        // "nowPart" = parte dos dados já processada; "nowSci" = ciência no laboratório, que cabe até "cap"; "lab" = de quem são os números
-        public void Draw(bool live, float rate, Upload upload, double nowPart, double nowSci, double cap, object lab)
+        // "rate" = ritmo das bolhas; zero = nenhuma nova sobe. "upload" = o envio da ciência pela antena; as bolhas não param por causa dele.
+        // "nowPart" = parte dos dados já processada; "nowSci" = ciência no laboratório, que cabe até "cap"; "nowData" = dados que restam; "lab" = de quem são os números
+        public void Draw(float rate, Upload upload, double nowPart, double nowSci, double nowData, double cap, object lab)
         {
-            bool sending = upload.On;
-            float hot = glow.Go(live || sending || bubbles.Left > 0 ? 1 : 0), on = lit.Go(rate > 0 ? 1 : 0), step = pace.Go(rate, 0.05f) * Time.unscaledDeltaTime;
-            if (!Equals(lab, shown)) { shown = lab; turn = Turn.Grow; swap = false; failures = upload.Failures; whirl = 0; slip = slipSpeed = 0; part = topPart = nowPart; sci = top = nowSci; bubbles.Clear(); if (rate > 0) bubbles.Fill(); seen = bubbles.Touches; size = Size(cap); speedUp = 0; runSci = sci; runPart = part; }
-            if (nowSci < top - cap * 0.03) swap = true;
-            if (!swap)
+            bool sending = upload.On, flow = rate > 0; float dt = Time.unscaledDeltaTime;
+            float hot = glow.Go(flow || sending || bubbles.Left > 0 ? 1 : 0), on = lit.Go(flow ? 1 : 0), step = pace.Go(rate, 0.05f) * dt;
+            if (!Equals(lab, shown))
             {
-                if (nowSci < top) { sci = Math.Max(0, sci - (top - nowSci)); top = nowSci; } // saída pequena, como a do envio automático: só acompanha
-                if (nowPart < topPart) { bubbles.Forget(); part = topPart = nowPart; sci = top = nowSci; } // começou outra meta: as bolhas no caminho seguem, já sem valor
-                bubbles.Load(nowSci - top, nowPart - topPart); top = nowSci; topPart = nowPart;
+                shown = lab; turn = Turn.Grow; failures = upload.Failures; whirl = 0; slip = slipSpeed = 0; tally.Reset(nowSci, nowPart, nowData); wait = false;
+                bubbles.Clear(); if (flow) bubbles.Fill(); seen = bubbles.Touches; size = Size(cap); speedUp = 0;
             }
-            bubbles.Flow = rate > 0 && !swap && !sending && turn == Turn.Grow; // no envio o frasco descansa
-            bubbles.Go(bubbles.Flow ? step * 2.6f : Time.unscaledDeltaTime * 2.2f);
-            double newSci, newPart; bubbles.Unload(out newSci, out newPart); sci = Math.Min(top, sci + newSci); part = Math.Min(topPart, part + newPart); if (bubbles.Touches != seen) { seen = bubbles.Touches; speedUp += 0.3f; }
-            bool calm = !bubbles.Flow && bubbles.Left == 0; if (calm && turn == Turn.Grow) { sci = top; part = topPart; }
-            Spin(step * 24, sending && !upload.Held, upload.Part, upload.Failures); sending &= calm;
+            if (flow && !bubbles.Flow && bubbles.Left == 0) wait = true;
+            bubbles.Flow = flow; bubbles.Go(flow ? step * 2.6f : dt * Bubbles.Rest); if (bubbles.Touches != seen) { seen = bubbles.Touches; speedUp += 0.3f; wait = false; }
+            tally.See(nowSci, nowPart, nowData, cap); tally.Go(dt, flow, wait, bubbles.Last);
+            Spin(step * 24, sending && !upload.Held, upload.Part, upload.Failures);
             var c = Color.Lerp(Ui.Dim, Ui.Lime, hot); atom.color = flask.color = c; speed.color = Color.Lerp(Ui.Dim, Ui.Bright, on);
-            runSci = Run(runSci, sci, cap); runPart = Run(runPart, part, 1);
-            done.text = (runPart * 100).ToString("N0") + "%"; stored.text = runSci.ToString("N0") + "<size=55%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + "> /" + cap.ToString("N0") + "</color></size>";
-            lines.Clear(); Atom(cap, calm, sending, nowPart, nowSci, c); bubbles.Draw(lines, c); lines.SetVerticesDirty();
+            done.text = (tally.Part * 100).ToString("N0") + "%"; stored.text = tally.Sci.ToString("N0") + "<size=55%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + "> /" + cap.ToString("N0") + "</color></size>";
+            lines.Clear(); Atom(cap, sending, c); bubbles.Draw(lines, c); lines.SetVerticesDirty();
         }
-        // O número corre até o valor novo; para trás (ciência retirada, outro laboratório) troca na hora
-        static double Run(double from, double to, double all) { return to < from || to - from < all * 0.001 ? to : from + (to - from) * (1 - Math.Exp(-4 * Time.unscaledDeltaTime)); }
         // Quanto mais perto de 100% enviado, mais depressa gira. Se o envio falha, trava na hora: passa um pouco do ponto e volta, como uma mola
         void Spin(float idle, bool sending, float sent, int fails)
         {
@@ -66,13 +60,13 @@ namespace Relab
             for (int n = 0; n < 4; n++) { slipSpeed += (-slip * 170 - slipSpeed * 6) * dt / 4; slip += slipSpeed * dt / 4; }
             atom.rectTransform.localRotation = Quaternion.Euler(0, 0, spin - slip);
         }
-        float Size(double cap) { return 0.3f + 0.7f * (cap > 0 ? Mathf.Clamp01((float)(sci / cap)) : 0); }
-        void Atom(double cap, bool calm, bool sending, double nowPart, double nowSci, Color c)
+        float Size(double cap) { return 0.3f + 0.7f * (cap > 0 ? Mathf.Clamp01((float)(tally.Sci / cap)) : 0); }
+        void Atom(double cap, bool sending, Color c)
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f); var at = Bubbles.Atom;
             if (turn == Turn.Grow)
             {
-                if (swap && calm) { turn = Turn.Leave; clock = 0; from = size; }
+                if (tally.Full) { tally.Leave(); turn = Turn.Leave; clock = 0; from = size; }
                 float rest = Size(cap);
                 if (sending) // pulsa e solta ondas até a ciência ir embora
                 {
@@ -90,7 +84,7 @@ namespace Relab
             {
                 clock += dt; float q = Mathf.Max(0, (clock - 0.45f) / 0.5f), wave = clock / 0.75f; at.y += 360 * q * q; size = from * (1 + 0.1f * Mathf.Sin(Mathf.Min(1, clock / 0.45f) * Mathf.PI));
                 if (wave < 1) { var ring = c; ring.a = (1 - wave) * 0.9f; lines.Arc(Bubbles.Atom, 115 + 75 * wave, 0, Mathf.PI * 2, 9 * (1 - wave * 0.6f), ring); }
-                if (clock > 1) { turn = Turn.Arrive; clock = 0; swap = false; sci = top = nowSci; part = topPart = nowPart; size = Size(cap); speedUp = 0; }
+                if (clock > 1) { turn = Turn.Arrive; clock = 0; tally.Arrive(); size = Size(cap); speedUp = 0; }
             }
             else { clock += dt; float q = Mathf.Min(1, clock / 0.7f); at.y += 250 * (1 - q) * (1 - q) * Mathf.Cos(q * Mathf.PI * 1.5f); if (q >= 1) turn = Turn.Grow; }
             atom.rectTransform.localScale = Vector3.one * size; atom.rectTransform.anchoredPosition = at; bubbles.Reach = turn == Turn.Grow ? Mathf.Max(48, 132 * size) : 60;

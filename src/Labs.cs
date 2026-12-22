@@ -12,7 +12,7 @@ namespace Relab
     public static class Labs
     {
         public static readonly FieldInfo LastUpdate = typeof(BaseConverter).GetField("lastUpdateTime", BindingFlags.Instance | BindingFlags.NonPublic);
-        const string Housekeeper = "Module_AutomaticLabHousekeeper";
+        internal const string Housekeeper = "Module_AutomaticLabHousekeeper";
 
         static double Num(ConfigNode n, string key, double def)
         {

@@ -28,6 +28,7 @@ public class RelabTest : MonoBehaviour
     }
     static object W(float s) { return new WaitForSecondsRealtime(s); }
     static void Shot(string n) { ScreenCapture.CaptureScreenshot(dir + "/" + n + ".png"); }
+    static object P(object o, string n) { return o.GetType().GetProperty(n).GetValue(o, null); }
     static string S(LabInfo i) { return i == null ? "null" : string.Format("{0}: dados={1:F3} ciencia={2:F3} cap={3} cient={4} on={5} auto={6} UT={7:F0} last={8:F0} carregada={9}", i.vessel.vesselName, i.data, i.stored, i.cap, i.scientists, i.running, i.autoSend, i.Now, i.lastUpdate, i.conv != null); }
     static LabInfo Lab(string n) { return Labs.All().FirstOrDefault(x => x.vessel.vesselName == n); }
     static void Spawn(string name, string part, double alt)
@@ -65,10 +66,10 @@ public class RelabTest : MonoBehaviour
     // Numero da ciencia e bateria, quadro a quadro, enquanto o warp trabalha
     IEnumerator Watch(string tag)
     {
-        var lp = F(Scr(), "lab"); var sc = F(lp, "scene"); var en = F(lp, "energy"); double was = (double)F(sc, "runSci"), jump = 0, low = 1, top = 0; int big = 0, n = 0, falls = 0; string line = ""; float mark = 0;
+        var lp = F(Scr(), "lab"); var sc = F(lp, "scene"); var en = F(lp, "energy"); double was = (double)P(F(sc, "tally"), "Sci"), jump = 0, low = 1, top = 0; int big = 0, n = 0, falls = 0; string line = ""; float mark = 0;
         for (float t = 0; RelabAddon.Instance.Busy || t < 2; t += Time.unscaledDeltaTime)
         {
-            yield return null; if (Scr() == null) break; double v = (double)F(sc, "runSci"), d = v - was, max = (double)F(en, "max"); was = v; n++; top = Math.Max(top, max); if (max > 0) low = Math.Min(low, (double)F(en, "amount") / max);
+            yield return null; if (Scr() == null) break; double v = (double)P(F(sc, "tally"), "Sci"), d = v - was, max = (double)F(en, "max"); was = v; n++; top = Math.Max(top, max); if (max > 0) low = Math.Min(low, (double)F(en, "amount") / max);
             if (d < -1) falls++; else { double r = d / Math.Max(1f, Time.unscaledDeltaTime * 60); jump = Math.Max(jump, r); if (r > 15) big++; }
             if (t >= mark) { mark += 0.5f; line += v.ToString("F0") + " "; }
         }
@@ -144,8 +145,8 @@ public class RelabTest : MonoBehaviour
         // 1. processa ate encher
         for (float w = 0; w < 15 && !Lab(nm).Reachable(Goal.Full); w += Time.unscaledDeltaTime) yield return null;
         RelabAddon.Instance.Begin(Lab(nm), Goal.Full); for (int k = 0; k < 40 && RelabAddon.Instance.Busy; k++) { yield return W(1.5f); if (k < 8) Shot("e_1_bolhas" + k); }
-        yield return W(1.5f); Shot("e_1_encheu"); var sc = F(F(Scr(), "lab"), "scene"); T("ENCHEU " + RelabAddon.Instance.LastResult + " tela=" + ((double)F(sc, "sci")).ToString("F1") + " real=" + ml.storedScience.ToString("F1"));
-        yield return W(9); Shot("e_1_final"); T("ULTIMA BOLHA tela=" + ((double)F(sc, "sci")).ToString("F1") + " real=" + ml.storedScience.ToString("F1") + " dados=" + ((double)F(sc, "part") * 100).ToString("F0") + "%");
+        yield return W(1.5f); Shot("e_1_encheu"); var sc = F(F(Scr(), "lab"), "scene"); T("ENCHEU " + RelabAddon.Instance.LastResult + " tela=" + ((double)P(F(sc, "tally"), "Sci")).ToString("F1") + " real=" + ml.storedScience.ToString("F1"));
+        yield return W(9); Shot("e_1_final"); T("ULTIMA BOLHA tela=" + ((double)P(F(sc, "tally"), "Sci")).ToString("F1") + " real=" + ml.storedScience.ToString("F1") + " dados=" + ((double)P(F(sc, "tally"), "Part") * 100).ToString("F0") + "%");
         // 2. falta de energia no meio
         Power(ship, true); IEnumerator e = Follow("semEnergia", ml, 0.45f); while (e.MoveNext()) yield return e.Current; Power(ship, false); e = Brake("semEnergia", ml); while (e.MoveNext()) yield return e.Current;
         yield return W(3); Power(ship, true); yield return W(4);
@@ -154,7 +155,7 @@ public class RelabTest : MonoBehaviour
         yield return W(4); Power(ship, true);
         // 4. envio inteiro
         float s0 = rd.Science, was = ml.storedScience; e = Follow("inteiro", ml, 2); while (e.MoveNext()) yield return e.Current;
-        TimeWarp.SetRate(0, true); for (int k = 0; k < 6; k++) { Shot("e_inteiro_sai" + k); yield return W(0.35f); } yield return W(2); Shot("e_inteiro_fim"); T("INTEIRO tela=" + ((double)F(sc, "sci")).ToString("F1") + " ganhou " + (rd.Science - s0).ToString("F1") + " de " + was.ToString("F1") + " sobrou no lab=" + ml.storedScience.ToString("F1") + " " + Spin());
+        TimeWarp.SetRate(0, true); for (int k = 0; k < 6; k++) { Shot("e_inteiro_sai" + k); yield return W(0.35f); } yield return W(2); Shot("e_inteiro_fim"); T("INTEIRO tela=" + ((double)P(F(sc, "tally"), "Sci")).ToString("F1") + " ganhou " + (rd.Science - s0).ToString("F1") + " de " + was.ToString("F1") + " sobrou no lab=" + ml.storedScience.ToString("F1") + " " + Spin());
         // 5. o Relab sozinho: processa metade e manda pela antena
         ml.dataStored = 150; ml.storedScience = 0; Power(ship, true); yield return W(3); for (float w = 0; w < 20 && !Lab(nm).Reachable(Goal.Half); w += Time.unscaledDeltaTime) yield return null;
         s0 = rd.Science; RelabAddon.Instance.Begin(Lab(nm), Goal.Half); float t1 = Time.realtimeSinceStartup, nx = 0; bool pic = false, fast = false;

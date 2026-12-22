@@ -79,9 +79,10 @@ namespace Relab
             bool working = lab != null && lab.running && lab.k > 0 && d >= LabMath.DoneData && sci < cap - 0.5; upload.Look(lab); float rate = TimeWarp.CurrentRate;
             scene.Numbers(rate.ToString("N0") + "x",
                 mine && busy ? Text.ShortTime(job.TimeLeft) : working && lab.CanWork ? Text.ShortTime(lab.EndUT(Goal.Full) - lab.Now) : "-", working ? Text.L("perDay", (lab.k * d * lab.sciMult * KSPUtil.dateTimeFormatter.Day).ToString("N1")) : "-");
-            scene.Draw(working && rate > 1, working ? 0.22f + 0.2f * Mathf.Log10(Mathf.Max(1, rate)) : 0, upload, p, sci, cap, lab == null ? 0u : lab.partId);
+            bool live = working && rate > 1 || mine && busy && p < 0.9999f; // enquanto o Relab trabalha as bolhas não param, nem para enviar
+            scene.Draw(live ? 0.22f + 0.2f * Mathf.Log10(Mathf.Max(1, rate)) : 0, upload, p, sci, d, cap, lab == null ? 0u : lab.partId);
             foreach (var g in goals) g.gameObject.SetActive(!busy);
-            stop.gameObject.SetActive(busy); list.Update(d, busy); energy.Update(lab == null ? null : lab.vessel);
+            stop.gameObject.SetActive(busy); list.Update(scene.Data, busy); energy.Update(lab == null ? null : lab.vessel);
         }
     }
 }

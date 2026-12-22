@@ -59,19 +59,32 @@ namespace Relab
             if (n >= 1 && ResearchAndDevelopment.Instance != null) ResearchAndDevelopment.Instance.AddScience((float)n, TransactionReasons.ScienceTransmission);
         }
 
-        // Envio normal pela antena, em 1x. Sem energia no meio, a antena para e a ciência continua no laboratório.
+        // Segura o envio automático do Automatic Lab Housekeeper neste laboratório enquanto a antena manda: os dois juntos deixariam a ciência negativa
+        static PartModule held;
+        public static void Hold(ModuleScienceLab lab)
+        {
+            Release(); var m = lab.part.Modules.Contains(Labs.Housekeeper) ? lab.part.Modules[Labs.Housekeeper] : null; var f = m == null ? null : m.GetType().GetField("transmissionAutomationEnabled");
+            if (f != null && (bool)f.GetValue(m)) { f.SetValue(m, false); held = m; }
+        }
+        public static void Release() { if (held != null) held.GetType().GetField("transmissionAutomationEnabled").SetValue(held, true); held = null; }
+
+        // Envio de verdade pela antena, com o tempo acelerado: a antena do jogo conta o tempo do warp, e gasta a mesma energia por pacote.
+        // Sem energia no meio, a antena para e a ciência continua no laboratório.
         public static IEnumerator SendByAntenna(ModuleScienceLab lab)
         {
-            float before = lab.storedScience;
+            float before = lab.storedScience; string why; bool fast = WarpLimits.NextEvent(out why) > Planetarium.GetUniversalTime() + 1800;
             if (Transmitting != null) Transmitting.SetValue(lab, false);
             lab.TransmitScience();
             for (float quiet = 0; quiet < 4f; )
             {
-                yield return new WaitForSecondsRealtime(0.5f);
-                if (lab == null || lab.vessel == null || lab.storedScience < before - 0.5f) yield break;
-                quiet = lab.vessel.FindPartModulesImplementing<IScienceDataTransmitter>().Any(t => t.IsBusy()) ? 0 : quiet + 0.5f;
+                yield return new WaitForSecondsRealtime(0.2f);
+                if (lab == null || lab.vessel == null || lab.storedScience < before - 0.5f) break;
+                bool busy = lab.vessel.FindPartModulesImplementing<IScienceDataTransmitter>().Any(t => t.IsBusy()); quiet = busy ? 0 : quiet + 0.2f;
+                if (busy && fast && TimeWarp.CurrentRateIndex == 0) { fast = false; Hurry(); }
             }
+            if (TimeWarp.CurrentRateIndex > 0) TimeWarp.SetRate(0, true);
         }
+        static void Hurry() { var w = TimeWarp.fetch.warpRates; int n = 0; while (n + 1 < w.Length && w[n + 1] <= 10) n++; TimeWarp.SetRate(n, false); }
         public static double Battery(Vessel v)
         {
             double amount, max;
