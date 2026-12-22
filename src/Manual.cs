@@ -5,6 +5,7 @@ using System.Reflection;
 using KSPAssets.KSPedia;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Relab
 {
@@ -13,7 +14,7 @@ namespace Relab
     public class Manual : MonoBehaviour
     {
         const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-        const string RelayPage = "RelabRelay", LabPage = "RelabLab";
+        const string RelayPage = "RelabRelay", LabPage = "RelabLab", PiecePage = "RelabAnalyzer";
         KSPediaController seen; int wait;
 
         void Awake() { DontDestroyOnLoad(this); }
@@ -35,65 +36,56 @@ namespace Relab
             if (db.categories.Any(c => c.name == "Relab")) return;
             var one = slides.Values.FirstOrDefault(); var size = one == null ? new Vector2(1024, 768) : ((RectTransform)one.transform).sizeDelta;
             var cat = new KSPediaDatabase.Category("Relab", "") { title = "Relab", titleScreen = RelayPage };
-            var relay = new KSPediaDatabase.Screen { name = RelayPage, title = Text.L("manRelay") }; var lab = new KSPediaDatabase.Screen { name = LabPage, title = Text.L("manLab") };
-            cat.screens.Add(RelayPage); cat.screens.Add(LabPage); db.screens.Add(relay); db.screens.Add(lab); db.categories.Add(cat);
-            Slide(k, relay, slides, size, Relay); Slide(k, lab, slides, size, Lab);
-            var root = Call(k, "InstantiateCategoryItem", null, cat); foreach (var s in new[] { relay, lab }) Call(k, "InstantiateScreenItem", root, s);
+            var relay = new KSPediaDatabase.Screen { name = RelayPage, title = Text.L("manRelay") }; var lab = new KSPediaDatabase.Screen { name = LabPage, title = Text.L("manLab") }; var piece = new KSPediaDatabase.Screen { name = PiecePage, title = Text.L("manPieceT") };
+            foreach (var s in new[] { relay, lab, piece }) { cat.screens.Add(s.name); db.screens.Add(s); } db.categories.Add(cat);
+            Slide(k, relay, slides, size, ManualPages.Relay); Slide(k, lab, slides, size, ManualPages.Lab); Slide(k, piece, slides, size, ManualPages.Analyzer);
+            var root = Call(k, "InstantiateCategoryItem", null, cat); foreach (var s in new[] { relay, lab, piece }) Call(k, "InstantiateScreenItem", root, s);
             // o manual reabre na última página vista; se era uma nossa, ela só existe a partir de agora
             var history = (List<string>)typeof(KSPedia).GetField("history", All).GetValue(null); int at = (int)typeof(KSPedia).GetField("historyIndex", All).GetValue(null);
             if (at >= 0 && at < history.Count && history[at].StartsWith("Relab")) k.ShowScreen(history[at]);
             Text.Log("manual pronto, página " + size.x.ToString("N0") + " x " + size.y.ToString("N0"));
         }
-        static void Slide(KSPedia k, KSPediaDatabase.Screen screen, Dictionary<string, GameObject> slides, Vector2 size, Action<Transform> draw)
+        static void Slide(KSPedia k, KSPediaDatabase.Screen screen, Dictionary<string, GameObject> slides, Vector2 size, Action<Sheet> draw)
         {
             var go = new GameObject(screen.name, typeof(RectTransform)); go.SetActive(false); go.layer = 5; var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.sizeDelta = size;
             Ui.Box(rt, 0, 0, size.x, size.y, Ui.Back).raycastTarget = false;
             // desenhada em 1600 x 1200 e encolhida para caber na página
-            var inner = Ui.Node("pagina", rt, 0, 0, 1600, 1200); inner.localScale = Vector3.one * Mathf.Min(size.x / 1600, size.y / 1200); draw(inner);
+            var inner = Ui.Node("pagina", rt, 0, 0, 1600, 1200); inner.localScale = Vector3.one * Mathf.Min(size.x / 1600, size.y / 1200); var page = new GameSheet(inner, 1600, 1200); draw(page); page.Done();
             typeof(KSPedia).GetMethod("SetupScale", All).Invoke(k, new object[] { go, true });
             var tell = go.AddComponent<ManualPage>(); tell.shown = () => typeof(KSPedia).GetMethod("OnShowScreen", All).Invoke(k, new object[] { screen });
             slides.Add(screen.name, go);
         }
-
-        static void Head(Transform p, string title, string sub)
+    }
+    // A página dentro do jogo
+    class GameSheet : Sheet
+    {
+        readonly Transform at; readonly float w, h; readonly List<GameSheet> cards = new List<GameSheet>(); readonly List<MapLines> drawn = new List<MapLines>(); MapLines lines;
+        public GameSheet(Transform at, float w, float h) { this.at = at; this.w = w; this.h = h; }
+        public void Done() { foreach (var l in drawn) l.Done(); foreach (var c in cards) c.Done(); }
+        // os traços seguidos ficam juntos; o que vier depois de outra coisa entra por cima dela
+        MapLines Lines { get { if (lines == null) { lines = Radio.Lines(at); lines.rectTransform.sizeDelta = new Vector2(w, h); drawn.Add(lines); } return lines; } }
+        public override string L(string key, params string[] a) { return a.Length == 0 ? Relab.Text.L(key) : Relab.Text.L(key, a); }
+        public override string Experiment(string id) { var e = ResearchAndDevelopment.GetExperiment(id); return e == null ? id : e.experimentTitle; }
+        public override string Node { get { return ResearchAndDevelopment.GetTechnologyTitle("scienceTech"); } }
+        public override Sheet Card(float x, float y, float w, float h, Color c)
         {
-            Ui.Txt(p, -610, 520, 300, 100, 100, Ui.Lime, "Relab", TextAlignmentOptions.Left);
-            Ui.Txt(p, 170, 538, 1180, 64, 66, Ui.Bright, title, TextAlignmentOptions.Left); Ui.Txt(p, 170, 484, 1180, 40, 37, Ui.Dim, sub, TextAlignmentOptions.Left);
+            lines = null; var i = Ui.Round(at, x, y, w, h, c, false); i.gameObject.AddComponent<Mask>().showMaskGraphic = true; var s = new GameSheet(i.transform, w, h); cards.Add(s); return s;
         }
-        // Um cartão com desenho, título e explicação
-        static void Step(Transform p, int n, float top, Texture2D icon, Color c, string key)
+        public override void Frame(float x, float y, float w, float h, Color c) { lines = null; Ui.Round(at, x, y, w, h, c, true); }
+        public override void Text(float x, float y, float w, float h, float size, Color c, string s, Side side)
         {
-            var b = Ui.Round(p, n % 2 == 0 ? -385 : 385, top - n / 2 * 226, 750, 210, Ui.Card, false).transform;
-            Ui.Drawing(b, -300, 0, 104, icon).color = c;
-            Ui.Txt(b, 62, 68, 560, 48, 46, c, Text.L(key + "T"), TextAlignmentOptions.Left); Ui.Txt(b, 62, -28, 560, 136, 30, Ui.Bright, Text.L(key), TextAlignmentOptions.TopLeft);
+            lines = null; bool many = h > size * 2; Ui.Txt(at, x, y, w, h, size, c, s, side == Side.Left ? (many ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left) : side == Side.Center ? (many ? TextAlignmentOptions.Top : TextAlignmentOptions.Center) : TextAlignmentOptions.Right);
         }
-        static void Relay(Transform p)
+        public override void Icon(string file, float x, float y, float w, float h, Color c, float turn) { lines = null; var i = Ui.Drawing(at, x, y, w, Icons.File(file)); i.rectTransform.sizeDelta = new Vector2(w, h); i.rectTransform.localRotation = Quaternion.Euler(0, 0, turn); i.color = c; }
+        public override void Photo(string file, float w, float h)
         {
-            Head(p, Text.L("manRelay"), Text.L("manRelaySub"));
-            // a rede em desenho: uma nave, dois satélites e o destino
-            var box = Ui.Round(p, 0, 296, 1520, 300, Ui.Card, false).transform; var l = Ui.Node("linhas", box, 0, 0, 1500, 290, typeof(CanvasRenderer)).gameObject.AddComponent<MapLines>(); l.raycastTarget = false;
-            Vector2 a = new Vector2(-560, 0), z = new Vector2(560, 0);
-            foreach (float y in new[] { 76f, -76f })
-            {
-                var mid = new Vector2(0, y); Leg(l, a + new Vector2(80, y * 0.3f), mid - new Vector2(70, 0), y * 0.35f); Leg(l, mid + new Vector2(70, 0), z + new Vector2(-80, y * 0.3f), y * 0.35f);
-                Ui.Drawing(box, 0, y, 96, Icons.Ship(false)).color = Ui.Orange; Ui.Txt(box, 330, y * 1.55f, 260, 40, 38, Ui.Orange, "3 Mits/s");
-            }
-            Ui.Drawing(box, a.x, 14, 130, Icons.Ship(true)).color = Ui.Lime; Ui.Txt(box, a.x, -80, 300, 40, 38, Ui.Lime, Text.L("manFrom"));
-            Ui.Drawing(box, z.x, 14, 130, Icons.Ship(true)); Ui.Txt(box, z.x, -80, 300, 40, 38, Ui.Bright, "6 Mits/s");
-            Step(p, 0, 20, Icons.Ship(true), Ui.Lime, "manSend"); Step(p, 1, 20, Icons.Beacon(), Ui.Orange, "manRoute"); Step(p, 2, 20, Icons.Experiment("sample"), Ui.Blue, "manPiece");
-            Step(p, 3, 20, Icons.Ship(false), Ui.Orange, "manTwo"); Step(p, 4, 20, Icons.Dish(), Ui.Green, "manSignal"); Step(p, 5, 20, Icons.Bolt(), Ui.Yellow, "manPower");
+            lines = null; var f = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/Manual/" + file); if (!System.IO.File.Exists(f)) return;
+            var t = new Texture2D(2, 2, TextureFormat.RGB24, true); t.LoadImage(System.IO.File.ReadAllBytes(f)); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; Ui.Drawing(at, 0, 0, w, t).rectTransform.sizeDelta = new Vector2(w, h);
         }
-        static void Lab(Transform p)
-        {
-            Head(p, Text.L("manLab"), Text.L("manLabSub"));
-            Step(p, 0, 330, Icons.Experiment("goo"), Ui.Blue, "manData"); Step(p, 1, 330, Icons.Experiment("mobileMaterialsLab"), Ui.Lime, "manWarp"); Step(p, 2, 330, Icons.Clock(), Ui.Bright, "manSmart");
-            Step(p, 3, 330, Icons.Science(), Ui.Blue, "manFull"); Step(p, 4, 330, Icons.Bolt(), Ui.Yellow, "manBattery"); Step(p, 5, 330, Icons.Warning(), Ui.Orange, "manStop");
-        }
-        static void Leg(MapLines l, Vector2 a, Vector2 b, float rise)
-        {
-            var last = a; for (int n = 1; n <= 24; n++) { float t = n / 24f; var q = Vector2.Lerp(a, b, t) + new Vector2(0, rise * 4 * t * (1 - t)); if (n % 3 != 0) l.Line(last, q, Ui.Orange, 5); last = q; }
-        }
+        public override void Line(Vector2 a, Vector2 b, float w, Color c) { Lines.Line(a, b, c, w); }
+        public override void Arc(Vector2 center, float r, float from, float to, float w, Color c) { Lines.Arc(center, r, from, to, w, c); }
+        public override void Dot(Vector2 p, float r, Color c) { Lines.Dot(p, r, c); }
     }
     // Avisa o manual quando a página aparece, para o título e as setas acompanharem
     class ManualPage : MonoBehaviour { public Action shown; void OnEnable() { if (shown != null) shown(); } }
