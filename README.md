@@ -21,9 +21,6 @@ Pick a goal. Relab warps time, sends the science when the lab is full and goes o
 | **Optimized** | Gets 85% of the science in less than a third of the time |
 | **All the data** | Processes all the data |
 
-- The lab needs a scientist. Sending science needs an antenna, signal and power.
-- Warp stops before a maneuver, an SOI change or an alarm.
-- To add data, select experiments stored on the vessel and press **Convert to data**.
 
 <div align="center">
 <img src="docs/lab-panel.gif" width="800" alt="The laboratory panel, with processed data and science">
