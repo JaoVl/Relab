@@ -40,6 +40,8 @@ namespace Relab
             if (v.loaded) return v.FindPartModuleImplementing<ModuleScienceLab>();
             return v.protoVessel == null ? null : v.protoVessel.protoPartSnapshots.Where(p => p.partInfo != null && p.partInfo.partPrefab != null).Select(p => p.partInfo.partPrefab.FindModuleImplementing<ModuleScienceLab>()).FirstOrDefault(m => m != null);
         }
+        // Ciência que cada dado vira no laboratório daquela nave
+        public static double Yield(Vessel v) { var lab = Lab(v); var c = lab == null ? null : lab.GetComponent<ModuleScienceConverter>(); return c == null ? 0 : c.scienceMultiplier; }
         // Dados que o laboratório daquela nave tira dele: a mesma conta da janela de experimentos do jogo
         public static double LabData(Vessel v, ScienceData d, double keep)
         {
