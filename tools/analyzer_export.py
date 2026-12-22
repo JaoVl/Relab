@@ -21,7 +21,7 @@ def once(a): return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((
 color, ao, gloss, glow, nrm = pic('color'), pic('ao')[..., :1], pic('gloss')[..., :1], pic('glow'), pic('normal')
 # light from the carousel should not be dimmed by the shade inside the window
 shade = 0.30 + 0.70 * ao ** 0.8; lit = glow.max(-1, keepdims=True) > 0.02; shade = np.where(lit, 1, shade)
-diff = half(np.concatenate([color * shade * np.where(gloss > 0.95, 0.10, np.where(lit, 0.45, 1)), gloss * (0.4 + 0.6 * ao)], -1)); dds(NAME, diff, 'DXT5')
+diff = half(np.concatenate([color * shade * np.where(gloss > 0.95, 0.60, np.where(lit, 0.70, 1)), gloss * (0.4 + 0.6 * ao)], -1)); dds(NAME, diff, 'DXT5')
 n = half(nrm * 2 - 1); n /= np.maximum(1e-6, np.linalg.norm(n, axis=-1, keepdims=True)); y = n[..., 1:2] / 2 + 0.5; dds(NAME + '-n', np.concatenate([y, y, y, n[..., :1] / 2 + 0.5], -1), 'DXT5')
 g = half(glow); dds(NAME + '-e', np.concatenate([g, np.ones_like(g[..., :1])], -1), 'DXT1')
 # glass: almost clear in the middle, denser at the rim, with a soft slanted glare

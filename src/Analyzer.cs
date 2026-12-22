@@ -35,6 +35,8 @@ namespace Relab
             ready = Text.L("anReady"); busy = Text.L("anBusy"); status = ready; rotor = part.FindModelTransform("Rotor");
             foreach (var r in part.FindModelComponents<MeshRenderer>()) if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_EmissiveColor")) looks.Add(r.material);
         }
+        // A miniatura da lista de peças não tem transparência: ali o vidro viraria um disco opaco na frente das amostras
+        public override void OnIconCreate() { var g = part.FindModelTransform("Glass"); if (g != null) DestroyImmediate(g.gameObject); }
         public void Work() { until = Time.time + 0.3f; }
         public void Update()
         {
