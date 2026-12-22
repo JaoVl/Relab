@@ -75,14 +75,15 @@ public class RelabTest : MonoBehaviour
     // Numero da ciencia e bateria, quadro a quadro, enquanto o warp trabalha
     IEnumerator Watch(string tag)
     {
-        var lp = F(Scr(), "lab"); var sc = F(lp, "scene"); var en = F(lp, "energy"); double was = (double)P(F(sc, "tally"), "Sci"), jump = 0, low = 1, top = 0; int big = 0, n = 0, falls = 0; string line = ""; float mark = 0;
+        var lp = F(Scr(), "lab"); var sc = F(lp, "scene"); var en = F(lp, "energy"); double was = (double)P(F(sc, "tally"), "Sci"), jump = 0, low = 1, top = 0; int big = 0, n = 0, falls = 0, pics = 0; string line = "", real = "", sent = ""; float mark = 0, pic = 1; var job = F(lp, "job");
         for (float t = 0; RelabAddon.Instance.Busy || t < 2; t += Time.unscaledDeltaTime)
         {
             yield return null; if (Scr() == null) break; double v = (double)P(F(sc, "tally"), "Sci"), d = v - was, max = (double)F(en, "max"); was = v; n++; top = Math.Max(top, max); if (max > 0) low = Math.Min(low, (double)F(en, "amount") / max);
             if (d < -1) falls++; else { double r = d / Math.Max(1f, Time.unscaledDeltaTime * 60); jump = Math.Max(jump, r); if (r > 15) big++; }
-            if (t >= mark) { mark += 0.5f; line += v.ToString("F0") + " "; }
+            if (t >= mark) { mark += 0.5f; line += v.ToString("F0") + " "; real += ((double)P(job, "Science")).ToString("F0") + "/" + ((double)P(job, "Data")).ToString("F0") + "~" + ((double)P(F(sc, "tally"), "Data")).ToString("F0") + " "; sent += Up() ? (Sent() * 100).ToString("F0") + "%x" + TimeWarp.CurrentRate.ToString("F0") + " " : "- "; }
+            if (t >= pic && pics < 30) { pic += 1.5f; Shot("w_" + tag + "_" + (pics++).ToString("00")); }
         }
-        T("CONTAGEM " + tag + " quadros=" + n + " maior passo=" + jump.ToString("F1") + " passos>15=" + big + " zeradas=" + falls + " bateria minima=" + (low * 100).ToString("F0") + "% capacidade maxima=" + top.ToString("F0") + " : " + line);
+        T("CONTAGEM " + tag + " quadros=" + n + " maior passo=" + jump.ToString("F1") + " passos>15=" + big + " zeradas=" + falls + " bateria minima=" + (low * 100).ToString("F0") + "% capacidade maxima=" + top.ToString("F0") + " : " + line); T("CONTAGEM real ciencia/dados~dados na tela : " + real); T("CONTAGEM antena : " + sent);
     }
     IEnumerator WarpAndLog(string n, Goal g)
     {

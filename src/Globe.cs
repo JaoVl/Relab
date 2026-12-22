@@ -33,35 +33,49 @@ namespace Relab
             if (own == null) return; RenderTexture copy;
             if (copies.TryGetValue(body.bodyName, out copy) && copy != null && copy.IsCreated()) { if (own.mainTexture != copy) { own.mainTexture = copy; own.color = Color.white; } return; }
             if (Time.unscaledTime < retry) return;
-            retry = Time.unscaledTime + 1; var t = Source();
-            if (t == null && load && tries++ < 5) { Load(); t = Source(); }
-            if (t == null) { if (tries >= 5 && !told) { told = true; Text.Log("planeta sem textura: " + body.bodyName); } return; }
+            retry = Time.unscaledTime + (tries < 40 ? 0.25f : 5); Texture t = null;
+            try { t = Source(); if (t == null && load) { tries++; Load(); t = Source(); } }
+            catch (Exception e) { retry = Time.unscaledTime + 30; Debug.LogWarning("[Relab] textura de " + body.bodyName + ": " + (e.InnerException ?? e).Message); }
+            if (t == null) { if (tries >= 40 && !told) { told = true; Text.Log("planeta sem textura: " + body.bodyName); } return; }
             if (copy != null) { copy.Release(); UnityEngine.Object.Destroy(copy); }
             copy = new RenderTexture(Mathf.Min(t.width, 4096), Mathf.Min(t.height, 2048), 0, RenderTextureFormat.ARGB32);
             copy.useMipMap = true; copy.autoGenerateMips = true; copy.wrapMode = TextureWrapMode.Repeat; copy.filterMode = FilterMode.Trilinear; copy.anisoLevel = 4;
             var before = RenderTexture.active; Graphics.Blit(t, copy); RenderTexture.active = before;
             copies[body.bodyName] = copy; own.mainTexture = copy; own.color = Color.white; Text.Log("textura de " + body.bodyName + ": " + t.name + " " + t.width + "x" + t.height);
+            try { Return(); } catch (Exception e) { Debug.LogWarning("[Relab] textura de " + body.bodyName + ": " + (e.InnerException ?? e).Message); }
         }
-        // No planeta, ou no material que o Parallax guarda para ele. Textura minúscula é só a cor provisória.
+        // No planeta, no material que o Parallax guarda para ele, ou no arquivo que ele carregou. Textura minúscula é só a cor provisória.
         Texture Source()
         {
             var t = Map(body.scaledBody.GetComponent<Renderer>().sharedMaterial); if (t != null) return t;
-            var data = Data(); return data == null ? null : Map(data.GetType().GetField("scaledMaterial", Any).GetValue(data) as Material);
+            var data = Data(); if (data == null) return null;
+            t = Map(data.GetType().GetField("scaledMaterial", Any).GetValue(data) as Material); if (t != null) return t;
+            var h = Files(data)[Color0]; if (h == null) return null; var type = h.GetType();
+            return ((bool)type.GetProperty("IsComplete").GetValue(h, null) || tries > 8) && !(bool)type.GetProperty("IsError").GetValue(h, null) ? type.GetMethod("GetTexture", Type.EmptyTypes).Invoke(h, null) as Texture : null;
         }
+        const string Color0 = "_ColorMap"; readonly List<object> mine = new List<object>(); // arquivos que só foram abertos para esta cópia
+        static System.Collections.IDictionary Files(object data) { return (System.Collections.IDictionary)data.GetType().GetField("loadedTextures", Any).GetValue(data); }
         static Texture Map(Material m)
         {
             if (m == null) return null; var t = m.HasProperty("_ColorMap") ? m.GetTexture("_ColorMap") : m.HasProperty("_MainTex") ? m.mainTexture : null; return t != null && t.width >= 64 ? t : null;
         }
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         object Data() { var c = body.scaledBody.GetComponent("ScaledOnDemandComponent"); return c == null ? null : c.GetType().GetField("scaledBody", Any).GetValue(c); }
+        // No Centro Espacial o Parallax não carrega Kerbin visto de longe: pede só os arquivos, sem mexer no estado dele
         void Load()
         {
-            try
-            {
-                var data = Data(); if (data == null) return; var type = data.GetType();
-                if (!(bool)type.GetProperty("Loaded", Any).GetValue(data, null) && !(bool)type.GetProperty("IsLoading", Any).GetValue(data, null)) type.GetMethod("Load", Any, null, Type.EmptyTypes, null).Invoke(data, null);
-            }
-            catch (Exception e) { tries = 99; Debug.LogWarning("[Relab] textura de " + body.bodyName + ": " + e.Message); }
+            var data = Data(); if (data == null) return; var files = Files(data); if (files.Contains(Color0)) return;
+            var had = new HashSet<object>(); foreach (var k in files.Keys) had.Add(k);
+            data.GetType().GetMethod("StartLoadingTextures", Any, null, Type.EmptyTypes, null).Invoke(data, null);
+            foreach (var k in files.Keys) if (!had.Contains(k)) mine.Add(k);
+        }
+        // Copiada a textura, devolve o que abriu; se o Parallax passou a usar os arquivos, eles são dele
+        void Return()
+        {
+            if (mine.Count == 0) return; var data = Data(); var type = data.GetType(); var files = Files(data);
+            if (!(bool)type.GetProperty("Loaded", Any).GetValue(data, null) && !(bool)type.GetProperty("IsLoading", Any).GetValue(data, null))
+                foreach (var k in mine) { var h = files[k] as IDisposable; if (h == null) continue; files.Remove(k); h.Dispose(); }
+            mine.Clear();
         }
         // Giro próprio: igual ao do jogo, ou andando "turn" graus por conta própria enquanto o mapa está atrasado em relação ao warp
         Quaternion look; bool started;
@@ -72,6 +86,6 @@ namespace Relab
         }
         public void Place(Vector3 at, float grow) { var t = go.transform; t.position = at; t.rotation = look; t.localScale = body.scaledBody.transform.lossyScale * grow; }
         public void Show(bool on) { go.SetActive(on); }
-        public void Destroy() { if (own != null) UnityEngine.Object.Destroy(own); UnityEngine.Object.Destroy(go); }
+        public void Destroy() { try { Return(); } catch (Exception) { } if (own != null) UnityEngine.Object.Destroy(own); UnityEngine.Object.Destroy(go); }
     }
 }
