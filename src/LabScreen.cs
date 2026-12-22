@@ -44,6 +44,7 @@ namespace Relab
             else InputLockManager.SetControlLock(ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.GROUPS_ALL | ControlTypes.CAMERACONTROLS | ControlTypes.CAMERAMODES
                 | ControlTypes.MAP_TOGGLE | ControlTypes.KSC_FACILITIES | ControlTypes.TRACKINGSTATION_ALL, Lock);
         }
+        public static void First(int n) { tab = n; }
         public void Follow(WarpJob j) { Tab(0); lab.Follow(j); }
         public void Highlight(string id) { if (lab != null) lab.Highlight(id); }
 

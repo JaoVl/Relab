@@ -50,6 +50,11 @@ Send experiments from one ship to another through your satellites.
 - Sending only runs at 1x. It stops after 3 seconds without power, signal or antenna.
 - An experiment leaves the sender only after it has fully arrived.
 
+## Right-click menu
+
+- **Laboratory:** the warp goals with their times, stop warp, and shortcuts to both tabs.
+- **Sample Analyzer:** open the Relay tab and stop sending.
+
 ## Sample Analyzer
 
 A jar of goo does not travel by radio. Put this part on the sending vessel and Relab studies each sample before sending it, using a little time and power.
@@ -97,6 +102,8 @@ Made to run on weak computers. With the window closed it only does a few light c
 1. Install [ModuleManager](https://github.com/sarbian/ModuleManager).
 2. Copy the `GameData/Relab` folder into the game's `GameData` folder.
 
+Recommended, but not required: [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarpContinued), for more warp speeds in the rest of the game.
+
 ## Build
 
 ```powershell
@@ -105,4 +112,4 @@ Made to run on weak computers. With the window closed it only does a few light c
 
 ## License
 
-[MIT](LICENSE). Made with AI assistance (Claude). Designed, directed and tested by JaoVl.
+[MIT](LICENSE). Made with AI assistance. Designed, directed and tested by JaoVl.

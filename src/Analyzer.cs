@@ -37,10 +37,17 @@ namespace Relab
         }
         // A miniatura da lista de peças não tem transparência: ali o vidro viraria um disco opaco na frente das amostras
         public override void OnIconCreate() { var g = part.FindModelTransform("Glass"); if (g != null) DestroyImmediate(g.gameObject); }
+        [KSPEvent(guiActive = true, guiName = "#Relab_pawSend", groupName = "Relab")]
+        public void OpenRelay() { if (RelabAddon.Instance != null) RelabAddon.Instance.OpenAt(1); }
+        [KSPEvent(active = false, guiActive = true, guiName = "#Relab_pawStop", groupName = "Relab")]
+        public void StopRelay() { if (RelabAddon.Instance != null) RelabAddon.Instance.StopRelay(); }
+        float next;
         public void Work() { until = Time.time + 0.3f; }
         public void Update()
         {
-            if (!HighLogic.LoadedSceneIsFlight || looks.Count == 0) return;
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            if (Time.unscaledTime >= next) { next = Time.unscaledTime + 0.5f; if (ModuleRelab.Watched(part)) { var a = RelabAddon.Instance; Events["StopRelay"].active = a != null && a.Relay != null && a.Relay.Running; } }
+            if (looks.Count == 0) return;
             bool on = Time.time < until; status = on ? busy : ready; speed = Mathf.MoveTowards(speed, on ? 220 : 0, 160 * Time.deltaTime);
             if (rotor != null && speed > 0) rotor.Rotate(0, 0, speed * Time.deltaTime, Space.Self);
             float want = 0.55f + 0.65f * speed / 220; if (Mathf.Abs(want - light) < 0.004f) return;

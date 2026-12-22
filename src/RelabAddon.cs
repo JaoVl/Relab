@@ -63,6 +63,13 @@ namespace Relab
         }
 
         public void Open() { if (screen == null) screen = LabScreen.Open(this); if (button != null) button.SetTrue(false); }
+        // Abre já na aba pedida: 0 = Lab, 1 = Relay. Durante o warp a janela fica no Lab
+        public void OpenAt(int tab)
+        {
+            if (Busy) { Open(); return; }
+            if (screen != null) { screen.Tab(tab); return; }
+            LabScreen.First(tab); Open();
+        }
         public void Dismiss() { if (Busy) StopWarp(); CloseScreen(); }
 
         public void Begin(LabInfo i, Goal g)
