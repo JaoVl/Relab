@@ -32,7 +32,7 @@ namespace Relab
         }
         TextMeshProUGUI Words(RectTransform side, float end, float w, Color c)
         {
-            var name = Ui.Lcd(Ui.Txt(side, 0, 0, w / 2 - 50, 34, 26, c, Name(), TextAlignmentOptions.Left)); name.enableWordWrapping = false; name.enableAutoSizing = true; name.fontSizeMin = 17; name.fontSizeMax = 26; var number = Ui.Lcd(Ui.Txt(side, 0, 0, w / 2 - 50, 34, 27, c, "", TextAlignmentOptions.Right));
+            var name = Ui.Lcd(Ui.Txt(side, 0, 0, w / 2 - 50, 40, 30, c, Name(), TextAlignmentOptions.Left)); name.enableWordWrapping = false; name.enableAutoSizing = true; name.fontSizeMin = 17; name.fontSizeMax = 30; var number = Ui.Lcd(Ui.Txt(side, 0, 0, w / 2 - 50, 40, 30, c, "", TextAlignmentOptions.Right));
             Pin(name, end, -w / 4); Pin(number, end, w / 4); return number;
         }
         // preso à ponta que não se mexe, para o texto ficar parado enquanto a carga anda

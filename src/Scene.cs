@@ -24,8 +24,8 @@ namespace Relab
             flask = Ui.Drawing(b, -515, -38, 10, Icons.File("flask")); flask.rectTransform.sizeDelta = new Vector2(240, 220);
             lines = Radio.Lines(b); lines.rectTransform.sizeDelta = new Vector2(W, H); // por cima do frasco: no líquido as bolhas são furos da cor do painel
             atom = Ui.Drawing(b, Bubbles.Atom.x, Bubbles.Atom.y, 330, Icons.Science()); // por cima das bolhas que ele puxa
-            Ui.Txt(b, -500, 124, 220, 24, 17, Ui.Dim, Text.L("scrData"), TextAlignmentOptions.Left); done = Radio.Number(b, -555, 88, 110, 48);
-            Ui.Txt(b, -200, 124, 220, 24, 17, Ui.Dim, Text.L("scrLab"), TextAlignmentOptions.Left); stored = Radio.Number(b, -200, 88, 220, 48);
+            Ui.Txt(b, -460, 124, 300, 34, 23, Ui.Dim, Text.L("scrData"), TextAlignmentOptions.Left); done = Radio.Number(b, -555, 88, 110, 48);
+            Ui.Txt(b, -160, 124, 300, 34, 23, Ui.Dim, Text.L("scrLab"), TextAlignmentOptions.Left); stored = Radio.Number(b, -200, 88, 220, 48);
             speed = Radio.Number(b, 214, -80, 160, 34); time = Radio.Sign(b, Icons.Clock(), 318, -80, 90); perDay = Radio.Sign(b, Icons.Science(), 448, -80, 150);
         }
         public void Numbers(string speed, string time, string perDay)
@@ -48,7 +48,7 @@ namespace Relab
             tally.See(nowSci, nowPart, nowData, cap); tally.Go(dt, flow, wait, bubbles.Last);
             Spin(step * 24, sending && !upload.Held, upload.Part, upload.Failures);
             var c = Color.Lerp(Ui.Dim, Ui.Lime, hot); atom.color = flask.color = c; speed.color = Color.Lerp(Ui.Dim, Ui.Bright, on);
-            done.text = (tally.Part * 100).ToString("N0") + "%"; stored.text = tally.Sci.ToString("N0") + "<size=55%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + "> /" + cap.ToString("N0") + "</color></size>";
+            done.text = (tally.Part * 100).ToString("N0") + "%"; stored.text = tally.Sci.ToString("N0") + "<size=62%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + "> /" + cap.ToString("N0") + "</color></size>";
             lines.Clear(); Atom(cap, sending, c); bubbles.Draw(lines, c); lines.SetVerticesDirty();
         }
         // Quanto mais perto de 100% enviado, mais depressa gira. Se o envio falha, trava na hora: passa um pouco do ponto e volta, como uma mola

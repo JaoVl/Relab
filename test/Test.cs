@@ -310,7 +310,7 @@ public class RelabTest : MonoBehaviour
         y = ball.eulerAngles.y; RelabAddon.Instance.Begin(Lab(nm), Goal.Smart); StartCoroutine(Watch("otimizado")); int wrong = 0, jump = 0; float dt = 1, dt0 = 1; string odd = "";
         for (float w = 0; w < 14; w += Time.unscaledDeltaTime) { yield return null; float dy = Mathf.DeltaAngle(y, ball.eulerAngles.y); y = ball.eulerAngles.y; sum += dy; nf++; dt = dt0; dt0 = Time.unscaledDeltaTime; if (nf < 3) continue; float ve = Mathf.Abs(dy) / Mathf.Max(0.001f, dt); if (ve > 264 || dy * low < -0.01f) { jump++; odd += " " + nf + ":" + dy.ToString("F2") + "/" + (dt * 1000).ToString("F0") + "ms"; } if (dy * low < -0.01f) wrong++; big = Mathf.Max(big, ve); if (nf % 200 == 60 && nf < 700) Shot("9_warp" + nf / 200); }
         T("GIRO warp total=" + sum.ToString("F0") + " maior=" + big.ToString("F0") + " graus/s para tras=" + wrong + " quadros=" + nf + " saltos=" + jump + odd);
-        for (float w = 0; w < 90 && RelabAddon.Instance.Busy; w += Time.unscaledDeltaTime) yield return null;
+        for (float w = 0; w < 260 && RelabAddon.Instance.Busy; w += Time.unscaledDeltaTime) yield return null;
         T("TELA " + RelabAddon.Instance.LastResult + " " + Sum(nm, s0) + " esperado=3750 velocidades=" + (r0 == Rates()));
         var lp = F(Scr(), "lab"); for (int k = 0; k < 5 && ((LabInfo)F(lp, "lab")).vessel != V("Lab Baixo 71 km"); k++) { M(lp, "Step", 1); yield return null; }
         yield return W(0.5f); TimeWarp.SetRate(6, true); for (int k = 0; k < 4; k++) { yield return W(0.8f); Shot("a_giro" + k); } TimeWarp.SetRate(0, true); yield return W(3);

@@ -67,7 +67,7 @@ namespace Relab
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
-            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 950, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 950, 30, 21, Ui.Dim, "");
+            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 950, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 950, 34, 24, Ui.Dim, "");
             atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Lcd(Ui.Txt(win, -238, 486, 100, 44, 36, Ui.Bright, "", TextAlignmentOptions.Left)); science.enableAutoSizing = true; science.fontSizeMin = 16; science.fontSizeMax = 36;
             Tab(addon.Busy ? 0 : tab);
         }

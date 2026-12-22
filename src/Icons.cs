@@ -27,9 +27,6 @@ namespace Relab
         public static Texture2D Science() { return Symbol("science"); }
         public static Texture2D Box() { return Symbol("box"); }
         // Símbolos dos botões da lista, traçados aqui: L x y x y... = linha
-        public static Texture2D Send() { return Get("botao:enviar", () => "L 12 54 90 86 62 12 46 42 12 54; L 46 42 90 86", 4.2f, 128); }
-        public static Texture2D Check() { return Get("botao:marcar", () => "L 18 50 40 28 82 72", 5.2f, 128); }
-        public static Texture2D Trash() { return Get("botao:descartar", () => "L 17 73 83 73; L 38 73 40 86 60 86 62 73; L 26 73 31 13 69 13 74 73; L 42 59 43 28; L 58 59 57 28", 4.2f, 128); }
         public static Texture2D Ship(bool lab) { return Symbol(lab ? "shipLab" : "shipProbe"); }
         public static Texture2D Experiment(string id)
         {

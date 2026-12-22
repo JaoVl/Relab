@@ -29,7 +29,7 @@ namespace Relab
             prev = Ui.Btn(Root, X - W / 2 + 46, 402, 56, 52, Ui.Track, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
             following = Ui.Btn(Root, X - W / 2 + 110, 402, 56, 52, Ui.Track, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
             list = new ExperimentList(Root, -640, -32, 956, () => Read());
-            map = MapPanel.Create(Root, X, 176, W, 540); map.chose = Pick; hint = Ui.Txt(Root, X - W / 2 + 456, 412, 600, 28, 18, Ui.Dim, Text.L("mapShips"), TextAlignmentOptions.Left); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
+            map = MapPanel.Create(Root, X, 176, W, 540); map.chose = Pick; hint = Ui.Txt(Root, X - W / 2 + 456, 412, 600, 32, 22, Ui.Dim, Text.L("mapShips"), TextAlignmentOptions.Left); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
             for (int n = 0; n < 4; n++)
             {
                 var g = Goals[n]; float w = (W - 36) / 4;
@@ -60,7 +60,7 @@ namespace Relab
             {
                 var g = Goals[n]; bool can = lab != null && lab.CanWork;
                 string name = Text.L(g == Goal.Full && can && !lab.FillsUp ? "goalAll" : "goal" + g);
-                goalText[n].text = !can ? name : name + "\n<size=21>" + Text.ShortTime(lab.EndUT(g) - lab.Now) + "   +" + lab.Science(g).ToString("N0") + " " + Text.L("science") + "</size>";
+                goalText[n].text = !can ? name : name + "\n<size=24>" + Text.ShortTime(lab.EndUT(g) - lab.Now) + "   +" + lab.Science(g).ToString("N0") + " " + Text.L("science") + "</size>";
                 goals[n].interactable = can && !addon.Busy && lab.Reachable(g) && (g != Goal.Full || lab.EndUT(g) - lab.Now > 5);
             }
         }

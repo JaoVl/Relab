@@ -30,8 +30,8 @@ namespace Relab
             cargo = new ListPanel(Root, -640, -32, 956); cargo.title.text = Text.L("expTitle");
             places = new ListPanel(Root, -640, -32, 956); places.title.text = Text.L("rlPick");
             map = MapPanel.Create(Root, X, 176, W, 540); map.clicked = Toggle; map.chose = Pick;
-            hint = Ui.Txt(Root, X - W / 2 + 320, 424, 600, 28, 18, Ui.Dim, Text.L("rlHint"), TextAlignmentOptions.Left);
-            auto = Ui.Btn(Root, X + W / 2 - 116, 414, 208, 44, Ui.Track, () => { on = null; Read(); }); Ui.Txt(auto.transform, 0, 0, 196, 32, 18, Ui.Bright, Text.L("rlAuto"));
+            hint = Ui.Txt(Root, X - W / 2 + 320, 424, 600, 32, 22, Ui.Dim, Text.L("rlHint"), TextAlignmentOptions.Left);
+            auto = Ui.Btn(Root, X + W / 2 - 116, 414, 208, 44, Ui.Track, () => { on = null; Read(); }); Ui.Txt(auto.transform, 0, 0, 196, 34, 21, Ui.Bright, Text.L("rlAuto"));
             pick = Ui.Btn(Root, X - W / 2 + 380, -146, 760, 80, Ui.Track, () => Choose(!choosing)); pickText = Ui.Lcd(Ui.Txt(pick.transform, 0, 0, 740, 66, 28, Ui.Bright, ""));
             origin = Ui.Btn(Root, X - W / 2 + 186, -146, 372, 80, Ui.Track, () => Open(list == 2 ? 0 : 2)); originText = Ui.Lcd(Ui.Txt(origin.transform, 0, 0, 352, 66, 26, Ui.Bright, ""));
             if (!HighLogic.LoadedSceneIsFlight) { var r = (RectTransform)pick.transform; r.anchoredPosition = new Vector2(X - W / 2 + 574, -146); foreach (var i in pick.GetComponentsInChildren<Image>()) i.rectTransform.sizeDelta = new Vector2(372, 80); pickText.rectTransform.sizeDelta = new Vector2(352, 66); }
@@ -151,7 +151,7 @@ namespace Relab
             cargo.count.text = items.Count == 0 ? "" : chosen == 0 ? Text.L("rlHas", items.Count(i => !i.sent).ToString()) : Text.L("rlChosen", chosen.ToString(), items.Count(i => !i.sent).ToString());
             originText.text = list == 2 ? Text.L("rlBack") : ship == null ? Text.L("rlPickFrom") : Text.L("rlFrom", ship.GetDisplayName());
             pickText.text = (list == 1 ? Text.L("rlBack") : dest == null ? Text.L("rlPick") : Text.L("rlTo", dest.GetDisplayName())) + "";
-            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=21>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
+            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=24>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
             pick.gameObject.SetActive(!busy); origin.gameObject.SetActive(!busy && !HighLogic.LoadedSceneIsFlight); send.gameObject.SetActive(!busy); stop.gameObject.SetActive(busy);
             pick.interactable = ship != null; send.interactable = dest != null && route != null && antenna != null && picked.Count > 0;
 

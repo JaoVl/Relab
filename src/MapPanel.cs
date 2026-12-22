@@ -110,7 +110,7 @@ namespace Relab
             m.lamp = new GameObject("luz").AddComponent<Light>(); m.lamp.transform.SetParent(m.cam.transform, false); m.lamp.transform.localRotation = Quaternion.Euler(12, 18, 0);
             m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 1.35f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
             var l = Ui.Node("linhas", img, 0, 0, w, h, typeof(CanvasRenderer)); m.lines = l.gameObject.AddComponent<MapLines>(); m.lines.raycastTarget = false;
-            m.bodyName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.otherName = Ui.Txt(img, 0, 0, 260, 26, 17, Ui.Dim, ""); m.shipName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Lime, "")); m.destName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Bright, ""));
+            m.bodyName = Ui.Txt(img, 0, 0, 300, 30, 21, Ui.Dim, ""); m.otherName = Ui.Txt(img, 0, 0, 300, 30, 21, Ui.Dim, ""); m.shipName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Lime, "")); m.destName = Ui.Lcd(Ui.Txt(img, 0, 0, 460, 34, 26, Ui.Bright, ""));
             return m;
         }
         void OnDestroy() { Clear(); if (cam != null) { cam.targetTexture = null; Destroy(cam.gameObject); } if (tex != null) { tex.Release(); Destroy(tex); } }
@@ -166,7 +166,7 @@ namespace Relab
             // começa olhando o lado iluminado, um pouco de lado
             var star = Planetarium.fetch.Sun; var sun = star == body ? Vector3.forward : (Vector3)(star.position - body.position).normalized;
             yaw = Mathf.Atan2(sun.x, sun.z) * Mathf.Rad2Deg + 35; shipUT = Planetarium.GetUniversalTime(); spin.Clear(); moonUT.Clear();
-            foreach (var m in near) moonNames.Add(Ui.Txt(rt, 0, 0, 160, 22, 14, Ui.Dim, m.displayName.LocalizeRemoveGender()));
+            foreach (var m in near) moonNames.Add(Ui.Txt(rt, 0, 0, 200, 28, 18, Ui.Dim, m.displayName.LocalizeRemoveGender()));
             bodyName.text = body.displayName.LocalizeRemoveGender(); shipName.text = v.GetDisplayName();
         }
         // Destino e caminho do sinal; ao trocar de destino a câmera desliza até enquadrar as duas naves
@@ -336,7 +336,7 @@ namespace Relab
             {
                 if (v == null || v == vessel || v == dest || (Choosable && ships.Contains(v)) || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
                 Vector2 p; if (used >= 24 || !Visible(Rel(v.GetWorldPos3D()), out p)) continue;
-                if (relayNames.Count == used) relayNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 320, 28, 20, Ui.Dim, "")));
+                if (relayNames.Count == used) relayNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 360, 32, 23, Ui.Dim, "")));
                 var t = relayNames[used++]; t.enabled = true; t.text = v.GetDisplayName(); t.rectTransform.anchoredPosition = p - new Vector2(0, 16);
                 if (Pickable) { t.color = v == over ? Ui.Bright : Ui.Dim; Knob(v, p, on != null && on.Contains(v.id)); } else { t.color = Ui.Dim; lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim); }
             }
@@ -358,7 +358,7 @@ namespace Relab
             {
                 if (v == null || (v == dest && !senders) || (v == vessel && !ghost) || used >= 24) continue;
                 Vector2 p; bool hidden, pinned = Pin(Rel(v.GetWorldPos3D()), out p, out hidden); float side = p.y < 0 ? 1 : -1;
-                if (fleetNames.Count == used) fleetNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 420, 30, 22, Ui.Bright, "")));
+                if (fleetNames.Count == used) fleetNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 460, 34, 25, Ui.Bright, "")));
                 var t = fleetNames[used++]; t.enabled = true; t.text = v.GetDisplayName() + (v.mainBody == body ? "" : "  (" + v.mainBody.displayName.LocalizeRemoveGender() + ")");
                 float half = t.preferredWidth / 2, room = Mathf.Max(0, size.x / 2 - half - 14); var at = Vector2.zero;
                 for (int k = 0; k < 10; k++)
@@ -472,7 +472,7 @@ namespace Relab
         }
         void Label(int n, Stop p)
         {
-            while (stopNames.Count < n) stopNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 400, 30, 23, Ui.Bright, "")));
+            while (stopNames.Count < n) stopNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 440, 34, 25, Ui.Bright, "")));
             Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at) && !(Choosable && ships.Contains(p.vessel)); if (!t.enabled) return;
             if (Pickable && p.vessel != null) Knob(p.vessel, at, true); else { lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); }
             t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
