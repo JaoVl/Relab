@@ -28,6 +28,7 @@ namespace Relab
         static Color C(byte r, byte g, byte b) { return new Color(r / 255f, g / 255f, b / 255f, 1); }
         static Color Fade(Color c, float a) { c.a = a; return c; }
         static Vector2 V(double x, double y) { return new Vector2((float)x, (float)y); }
+        public static float Phase = 0; // de 0 a 1, um ciclo do movimento: só a prévia animada (tools/manual) muda. No jogo a página fica parada
         const float Wide = 1520, Read = 36; // letra dos textos corridos
 
         public static void Relay(Sheet p)
@@ -74,37 +75,57 @@ namespace Relab
         }
         static void Dashes(Sheet p, Vector2 a, Vector2 b, float rise, Color c, float w)
         {
-            var last = a; const int all = 200; float gone = 0;
+            var last = a; const int all = 200; float gone = 22 * (1 - Phase * 6 % 1);
             for (int n = 1; n <= all; n++) { float t = n / (float)all; var q = a + (b - a) * t + V(0, rise * 4 * t * (1 - t)); if (gone % 22 < 13) p.Line(last, q, w, c); gone += (q - last).magnitude; last = q; }
         }
 
         // ---------- desenhos
+        // Os três satélites ficam na mesma órbita; uma rota passa por cima, a outra por baixo, e não se cruzam
         static void Map(Sheet m, Sheet p)
         {
-            Vector2 kerbin = V(-300, -36), mun = V(560, 26), lab = V(-404, -92), ship = V(610, -46), one = V(-20, 96), two = V(-610, 40), three = V(-120, -112);
-            m.Arc(kerbin, (mun - kerbin).magnitude, -0.6f, 0.9f, 2.5f, Fade(Dim, 0.35f)); m.Arc(kerbin, 118, 0, 6.2832f, 2.5f, Fade(Dim, 0.35f)); m.Arc(mun, (ship - mun).magnitude, 0, 6.2832f, 4, Fade(Lime, 0.75f)); // a órbita da nave escolhida fica verde, como no mapa do mod
-            m.Dot(kerbin, 73, Space); m.Icon("planets/Kerbin", kerbin.x, kerbin.y, 180, 180, Dim); m.Icon("planets/Mun", mun.x, mun.y, 96, 96, Dim);
-            Dashes(m, ship, one, 84, Orange, 5); Dashes(m, one, lab, 46, Orange, 5); Dashes(m, ship, two, 140, C(150, 88, 28), 5); Dashes(m, two, lab, 34, C(150, 88, 28), 5);
-            Sat(m, one, Orange, "Geo 1"); Sat(m, two, Orange, "Geo 2"); Sat(m, three, Dim, "Geo 3");
-            m.Dot(lab, 8, Bright); m.Text(lab.x - 20, lab.y - 36, 300, 40, 36, Bright, "Kerbin Lab", Sheet.Side.Center); m.Dot(ship, 8, Lime); m.Text(ship.x + 6, ship.y - 38, 280, 40, 36, Lime, "Mun Station", Sheet.Side.Center);
-            m.Text(-330, 168, 800, 42, 34, Soft, p.L("rlHint"));
+            const float geo = 280; Vector2 kerbin = V(-400, -8), mun = V(562, -2), lab = kerbin + V(102, 0), ship = mun - V(88, 0), one = kerbin + V(geo * 0.88, geo * 0.475), two = kerbin + V(geo * 0.88, -geo * 0.475), three = kerbin - V(geo, 0);
+            var ring = Fade(Dim, 0.35f); m.Arc(kerbin, geo, 2.55f, 8.55f, 2.5f, ring); /* aberta atrás da frase de cima */ m.Arc(kerbin, 102, 0, 6.2832f, 2.5f, ring); m.Arc(kerbin, (mun - kerbin).magnitude, -0.4f, 0.4f, 2.5f, ring);
+            m.Arc(mun, 88, 0, 6.2832f, 4, Fade(Lime, 0.75f)); // a órbita da nave escolhida fica verde, como no mapa do mod
+            m.Icon("planets/Kerbin", kerbin.x, kerbin.y, 156, 156, Dim); m.Icon("planets/Mun", mun.x, mun.y, 96, 96, Dim);
+            Dashes(m, ship, one, 84, Orange, 5); Dashes(m, one, lab, 20, Orange, 5); Dashes(m, ship, two, -84, Orange, 5); Dashes(m, two, lab, -20, Orange, 5);
+            Sat(m, one, Orange, "Geo 1", 62, -34); Sat(m, two, Orange, "Geo 2", 62, 34); Sat(m, three, Dim, "Geo 3", 62, 0);
+            m.Dot(lab, 9, Bright); m.Text(lab.x + 172, lab.y, 300, 42, 38, Bright, "Kerbin Lab"); m.Dot(ship, 9, Lime); m.Text(ship.x - 172, ship.y, 300, 42, 38, Lime, "Mun Station", Sheet.Side.Right);
+            m.Text(-330, 172, 800, 42, 34, Soft, p.L("rlHint"));
             var send = m.Card(576, -150, 324, 72, Track); send.Text(0, 0, 300, 50, 44, Lime, p.L("rlSendAll"), Sheet.Side.Center);
         }
-        static void Sat(Sheet m, Vector2 at, Color c, string name) { m.Dot(at, 15, Space); m.Arc(at, 13, 0, 6.2832f, 3.5f, c); m.Dot(at, 5.5f, c); m.Text(at.x, at.y - 38, 180, 38, 33, c == Dim ? Dim : Bright, name, Sheet.Side.Center); }
+        static void Sat(Sheet m, Vector2 at, Color c, string name, float dx, float dy) { m.Dot(at, 17, Space); m.Arc(at, 14, 0, 6.2832f, 3.5f, c); m.Dot(at, 6, c); m.Text(at.x + dx, at.y + dy, 100, 38, 34, c == Dim ? Dim : Bright, name, Sheet.Side.Center); }
         // O painel do envio: antena, ondas e planeta, com 84% de sinal
         static void Antenna(Sheet b, Sheet p)
         {
             Vector2 hub = V(-398, -120), globe = V(330, 116), aim = (globe - hub).normalized; const float w = 278, h = 301, reach = 165, r = 136; float turn = (float)(Math.Atan2(aim.y, aim.x) * 180 / Math.PI);
             var feed = hub + aim * reach; float far = (globe - feed).magnitude - r - 10, at = (float)Math.Atan2(aim.y, aim.x);
-            for (int n = 0; n < 7; n++) { float d = 24 + (far - 24) * (n + 0.6f) / 7, open = (float)Math.Asin(Math.Min(d * 0.5f, Math.Min(34 + d * 0.07f, 84)) / d); b.Arc(feed, d, at - open, at + open, 8, Fade(Orange, Math.Min(1, (7 - n) / 2.5f))); }
+            for (int n = 0; n < 7; n++) { float at7 = (n + 0.6f + Phase * 3) % 7, d = 24 + (far - 24) * at7 / 7, open = (float)Math.Asin(Math.Min(d * 0.5f, Math.Min(34 + d * 0.07f, 84)) / d); b.Arc(feed, d, at - open, at + open, 8, Fade(Orange, Math.Min(1, at7 / 0.6f) * Math.Min(1, (7 - at7) / 2.5f))); }
             var foot = hub + aim * (reach - w / 2); b.Icon("dish", foot.x, foot.y, w, h, Orange, turn); b.Icon("tip", foot.x, foot.y, w, h, Orange, turn); b.Icon("planets/Kerbin", globe.x, globe.y, 340, 340, Orange);
             b.Text(-330, 72, 180, 40, 36, Soft, p.L("rlSignal")); b.Text(-196, 74, 150, 58, 52, Yellow, "84%");
         }
         // O painel do laboratório: frasco, bolhas e átomo
-        static readonly float[] Bubbles = { -556, 8, 9, -544, -14, 6, -524, 0, 14, -492, -12, 8, -470, 6, 6, -430, -10, 13, -384, 0, 7, -350, -16, 10, -302, -4, 16, -254, -18, 7, -222, 0, 11, -170, -12, 18, -118, 2, 8, -78, -14, 12, -22, -2, 19, 36, 10, 9, 86, 0, 14, 150, 18, 21, 226, 22, 11, 288, 40, 17, 356, 50, 10 };
+        // o caminho começa dentro do líquido, sobe pelo gargalo, sai pela boca do frasco e chega ao átomo
+        static readonly Vector2[] Path = { V(-700, -92), V(-664, -58), V(-624, -14), V(-592, 27), V(-548, 54), V(-486, 50), V(-396, 26), V(-250, 8), V(-50, 6), V(150, 28), V(310, 66), V(432, 104) };
+        static readonly float[] Bubbles = { 0.00f, 0, 15, 0.034f, -13, 7, 0.062f, 9, 10, 0.112f, -5, 18, 0.156f, 14, 6, 0.190f, -10, 12, 0.236f, 6, 8, 0.272f, -6, 16, 0.326f, 13, 9, 0.360f, -12, 6, 0.398f, 3, 13, 0.446f, 14, 7 }; // onde está, quanto sai do meio, raio; repete a cada meio caminho
+        static Vector2 Along(float t)
+        {
+            float all = 0, gone = 0; for (int n = 1; n < Path.Length; n++) all += (Path[n] - Path[n - 1]).magnitude;
+            for (int n = 1; n < Path.Length; n++)
+            {
+                float d = (Path[n] - Path[n - 1]).magnitude, k = (t * all - gone) / d; gone += d; if (k > 1 && n < Path.Length - 1) continue;
+                Vector2 p0 = Path[Math.Max(0, n - 2)], p1 = Path[n - 1], p2 = Path[n], p3 = Path[Math.Min(Path.Length - 1, n + 1)]; // curva que passa por todos os pontos
+                return (p1 * 2 + (p2 - p0) * k + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * (k * k) + (p1 * 3 - p0 - p2 * 3 + p3) * (k * k * k)) * 0.5f;
+            }
+            return Path[0];
+        }
         static void Flask(Sheet b, Sheet p)
         {
-            for (int n = 0; n < Bubbles.Length; n += 3) b.Dot(V(Bubbles[n], Bubbles[n + 1]), Bubbles[n + 2], Lime);
+            for (int n = 0; n < Bubbles.Length * 2; n += 3)
+            {
+                int q = n % Bubbles.Length; float t = (Bubbles[q] + (n >= Bubbles.Length ? 0.5f : 0) + Phase * 0.5f) % 1; var way = (Along(Math.Min(1, t + 0.004f)) - Along(Math.Max(0, t - 0.004f))).normalized;
+                float open = Math.Min(1, Math.Max(0, (t - 0.12f) / 0.12f)), size = Bubbles[q + 2] * (0.6f + 0.4f * open) * Math.Min(1, t / 0.03f) * Math.Min(1, (1 - t) / 0.05f); // miúdas e juntas no gargalo, somem no átomo
+                if (size > 0.5f) b.Dot(Along(t) + V(-way.y, way.x) * (Bubbles[q + 1] * (0.55f + 0.45f * open)), size, Lime);
+            }
             b.Icon("flask", -640, -38, 240, 220, Lime); b.Icon("symbols/science", 625, 112, 300, 300, Lime); b.Arc(V(625, 112), 172, 0, 6.2832f, 8, Fade(Lime, 0.45f)); b.Arc(V(625, 112), 204, 0, 6.2832f, 8, Fade(Lime, 0.18f));
             b.Text(-545, 118, 380, 40, 36, Soft, p.L("scrData")); b.Text(-545, 74, 380, 60, 52, Bright, "64%"); b.Text(-110, 118, 400, 40, 36, Soft, p.L("scrLab")); b.Text(-110, 74, 400, 60, 52, Bright, "468");
             var e = b.Card(388, -112, 690, 38, Track); e.Card(-46, 0, 590, 30, Green); e.Text(-120, 0, 420, 34, 30, Black, p.L("manEnergy")); b.Text(170, -66, 100, 46, 40, Bright, "10x"); b.Icon("symbols/clock", 256, -66, 34, 34, Soft); b.Text(346, -66, 130, 46, 40, Bright, "357d");
@@ -129,7 +150,9 @@ namespace Relab
         static void Machine(Sheet b, Sheet p)
         {
             const float y = 26; Dashes(b, V(-422, y), V(-226, y), 0, Dim, 6); Dashes(b, V(226, y), V(422, y), 0, Lime, 6); b.Line(V(408, y + 15), V(425, y), 6, Lime); b.Line(V(408, y - 15), V(425, y), 6, Lime);
-            b.Icon("analyzer", 0, 28, 390, 234, Lime); b.Icon("symbols/goo", -636, y, 116, 116, Blue); b.Icon("symbols/sample", -506, y, 116, 116, Blue); b.Icon("symbols/antenna", 506, y, 132, 132, Lime); b.Icon("symbols/crewReport", 640, y, 104, 104, Lime);
+            b.Icon("analyzer", 0, 30, 392, 261.3f, Lime);
+            for (int n = 0; n < 6; n++) { double a = Math.PI / 2 - (n + Phase * 2) * Math.PI / 3; var d = V(Math.Cos(a) * 0.951, Math.Sin(a) * 0.961 - Math.Cos(a) * 0.085) * 297; var o = V(-0.190 * 297, 30 - 0.1612 * 297); b.Line(o + d * 0.048f, o + d * 0.082f, 10, Lime); } // as amostras na janela
+            b.Icon("symbols/goo", -636, y, 116, 116, Blue); b.Icon("symbols/sample", -506, y, 116, 116, Blue); b.Icon("symbols/antenna", 506, y, 132, 132, Lime); b.Icon("symbols/crewReport", 640, y, 104, 104, Lime);
             b.Text(-566, -122, 380, 48, 40, Bright, p.L("manIn"), Sheet.Side.Center); b.Text(0, -128, 420, 48, 40, Bright, p.L("anBusy"), Sheet.Side.Center); b.Text(566, -122, 380, 48, 40, Lime, p.L("manOut"), Sheet.Side.Center);
         }
         // Quanto chega sem a peça

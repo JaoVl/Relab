@@ -22,14 +22,16 @@ namespace Relab
         public override void Line(Vector2 a, Vector2 b, float w, Color c) { Put("line", c, "", a.x, a.y, b.x, b.y, w); }
         public override void Arc(Vector2 p, float r, float from, float to, float w, Color c) { Put("arc", c, "", p.x, p.y, r, from, to, w); }
         public override void Dot(Vector2 p, float r, Color c) { Put("dot", c, "", p.x, p.y, r); }
-        // Dump.exe <localization cfg> <output folder> <prefix>
+        // Dump.exe <localization cfg> <output folder> <prefix> [frames of one cycle of the movement]
         static void Main(string[] a)
         {
             var words = File.ReadAllLines(a[0]).Where(l => l.Contains("#Relab_")).Select(l => l.Trim().Substring(7).Split(new[] { " = " }, 2, StringSplitOptions.None)).ToDictionary(k => k[0], k => k[1]);
             string[,] exp = { { "crewReport", "Crew Report" }, { "evaReport", "EVA Report" }, { "atmosphereAnalysis", "Atmosphere Analysis" }, { "temperatureScan", "Temperature Scan" }, { "barometerScan", "Atmospheric Pressure Scan" }, { "seismicScan", "Seismic Scan" }, { "gravityScan", "Gravity Scan" }, { "mobileMaterialsLab", "Materials Study" }, { "mysteryGoo", "Mystery Goo Observation" }, { "surfaceSample", "Surface Sample" } };
             for (int n = 0; n < exp.GetLength(0); n++) words["exp." + exp[n, 0]] = exp[n, 1];
-                    foreach (var page in new Dictionary<string, Action<Sheet>> { { "relay", ManualPages.Relay }, { "lab", ManualPages.Lab }, { "analyzer", ManualPages.Analyzer } })
-                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + page.Key + ".txt"))) { count = 0; page.Value(new Dump { o = o, words = words }); }
+                    int frames = a.Length > 3 ? int.Parse(a[3]) : 1;
+            for (int f = 0; f < frames; f++)
+                foreach (var page in new Dictionary<string, Action<Sheet>> { { "relay", ManualPages.Relay }, { "lab", ManualPages.Lab }, { "analyzer", ManualPages.Analyzer } })
+                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + page.Key + (frames > 1 ? "-" + f.ToString("00") : "") + ".txt"))) { ManualPages.Phase = f / (float)frames; count = 0; page.Value(new Dump { o = o, words = words }); }
         }
     }
 }
