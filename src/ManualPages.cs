@@ -171,7 +171,7 @@ namespace Relab
         static void Machine(Sheet b, Sheet p)
         {
             const float y = 26; Dashes(b, V(-422, y), V(-226, y), 0, Dim, 6); Dashes(b, V(226, y), V(422, y), 0, Lime, 6); b.Line(V(408, y + 15), V(425, y), 6, Lime); b.Line(V(408, y - 15), V(425, y), 6, Lime);
-            const float k = 262; b.Icon("analyzer", 0, 28, 1.40f * k, 0.88f * k, Lime);
+            const float k = 262; b.Icon("analyzer", 0, 28, 1.32f * k, 0.88f * k, Lime);
             for (int n = 0; n < 6; n++) { double a = Math.PI / 2 - (n + Phase * 4) * Math.PI / 3; var d = V(Math.Cos(a) * 0.951, Math.Sin(a) * 0.961 - Math.Cos(a) * 0.085) * k; var o = V(-0.190 * k, 28 - 0.1612 * k); b.Line(o + d * 0.048f, o + d * 0.082f, 9, Lime); } // as amostras na janela
             b.Icon("symbols/goo", -636, y, 116, 116, Blue); b.Icon("symbols/sample", -506, y, 116, 116, Blue); b.Icon("symbols/antenna", 506, y, 132, 132, Lime); b.Icon("symbols/crewReport", 640, y, 104, 104, Lime);
             b.Text(-566, -122, 380, 48, 40, Bright, p.L("manIn"), Sheet.Side.Center); b.Text(0, -128, 420, 48, 40, Bright, p.L("anBusy"), Sheet.Side.Center); b.Text(566, -122, 380, 48, 40, Lime, p.L("manOut"), Sheet.Side.Center);
