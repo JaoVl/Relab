@@ -83,7 +83,7 @@ namespace Relab
             m.only = Square(box, -62, send, Icons.Send(), out m.onOnly, out m.onlySign); m.only.colors = Ui.Colors(Ui.Lime, LimeOver, LimeDown);
             m.mark = Square(box, 0, mark, Icons.Check(), out m.onMark, out m.markSign);
             m.drop = Square(box, 62, () => { if (m.Armed) { m.armed = 0; discard(); } else m.armed = Time.unscaledTime + 3; }, Icons.Trash(), out m.onDrop, out m.dropSign);
-            m.tip = Ui.Txt(box, 0, -30, 260, 18, 15, Ui.Bright, "");
+            m.tip = Ui.Txt(box, 0, -30, 260, 26, 15, Ui.Bright, "");
             box.gameObject.SetActive(false);
         }
         static Button Square(Transform p, float x, UnityEngine.Events.UnityAction click, Texture2D symbol, out PointerOver over, out RawImage sign)

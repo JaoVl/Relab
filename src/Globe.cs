@@ -60,7 +60,16 @@ namespace Relab
             if (m == null) return null; var t = m.HasProperty("_ColorMap") ? m.GetTexture("_ColorMap") : m.HasProperty("_MainTex") ? m.mainTexture : null; return t != null && t.width >= 64 ? t : null;
         }
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        object Data() { var c = body.scaledBody.GetComponent("ScaledOnDemandComponent"); return c == null ? null : c.GetType().GetField("scaledBody", Any).GetValue(c); }
+        // Da lista geral do Parallax: no Centro Espacial ele tira do planeta o componente que apontava para cá
+        object Data()
+        {
+            foreach (var l in AssemblyLoader.loadedAssemblies)
+            {
+                var t = l.assembly.GetType("Parallax.ConfigLoader"); if (t == null) continue;
+                var f = t.GetField("parallaxScaledBodies", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic); var all = f == null ? null : f.GetValue(null) as System.Collections.IDictionary; return all == null ? null : all[body.bodyName];
+            }
+            return null;
+        }
         // No Centro Espacial o Parallax não carrega Kerbin visto de longe: pede só os arquivos, sem mexer no estado dele
         void Load()
         {
