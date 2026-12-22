@@ -31,7 +31,7 @@ namespace Relab
                     int frames = a.Length > 3 ? int.Parse(a[3]) : 1;
             for (int f = 0; f < frames; f++)
                 foreach (var page in new Dictionary<string, Action<Sheet>> { { "relay", ManualPages.Relay }, { "lab", ManualPages.Lab }, { "analyzer", ManualPages.Analyzer } })
-                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + page.Key + (frames > 1 ? "-" + f.ToString("00") : "") + ".txt"))) { ManualPages.Phase = f / (float)frames; count = 0; page.Value(new Dump { o = o, words = words }); }
+                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + page.Key + (frames > 1 ? "-" + f.ToString("000") : "") + ".txt"))) { ManualPages.Phase = f / (float)frames; count = 0; page.Value(new Dump { o = o, words = words }); }
         }
     }
 }
