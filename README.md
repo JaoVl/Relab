@@ -2,86 +2,65 @@
 
 # Relab
 
-**O laboratório do KSP sem espera, e a ciência indo de nave em nave.**
+**Skip the wait at the KSP laboratory and send science from ship to ship.**
 
-Kerbal Space Program 1.12.5 · Português e inglês
+Kerbal Space Program 1.12.5 · English and Portuguese
 
-<img src="docs/lab.gif" width="800" alt="Aba Lab: o tempo acelera enquanto as bolhas levam a ciência do frasco até o átomo">
+<img src="docs/lab.gif" width="800" alt="The Lab tab during a time warp">
 
 </div>
 
-O Relab junta duas coisas em uma janela só:
-
-- **Lab** acelera o tempo até o laboratório encher, para, envia a ciência e repete até a meta que você escolher.
-- **Relay** manda experimentos de uma nave para outra, passando pelos seus satélites.
-
 ## Lab
 
-Escolha a meta e deixe o laboratório trabalhar:
+Pick a goal. Relab warps time, sends the science when the lab is full and goes on until the goal is met.
 
-| Meta | O que faz |
+| Goal | What it does |
 |---|---|
-| **Até encher** | Para quando o laboratório ficar cheio |
-| **Metade dos dados** | Trabalha até gastar metade dos dados |
-| **Otimizado** | 85% da ciência em menos de 1/3 do tempo |
-| **Até acabar os dados** | Vai até o fim |
+| **Until full** | Stops when the lab is full |
+| **Half of the data** | Processes half of the data |
+| **Optimized** | Gets 85% of the science in less than a third of the time |
+| **Until data runs out** | Processes all the data |
 
-- O warp para sozinho antes de manobras, trocas de astro e alarmes do jogo.
-- Se faltar energia para enviar pela antena, ele recarrega a bateria e tenta de novo.
-- Os experimentos guardados na nave aparecem na lista: marque quais viram dado.
-
-Quando a ciência sai pela antena, o átomo gira mais rápido quanto mais perto de 100%. Se o envio falhar, ele trava e volta como uma mola.
+- The lab needs a scientist. Sending science needs an antenna, signal and power.
+- Warp stops before a maneuver, an orbit change or an alarm.
+- To add data, mark experiments stored on the ship and press **Turn into data**.
 
 <div align="center">
-<img src="docs/ciencia.gif" width="760" alt="O átomo solta ondas e gira cada vez mais rápido enquanto a ciência é enviada">
+<img src="docs/lab-panel.gif" width="800" alt="The laboratory panel, with processed data and science">
+<img src="docs/science.gif" width="760" alt="Science being transmitted">
 </div>
 
 ## Relay
 
-A ciência vai em pacotes, e o mapa mostra por onde ela passa.
+Send experiments from one ship to another through your satellites.
 
 <div align="center">
-<img src="docs/relay.gif" width="800" alt="Envio de uma nave na Mun para outra em Kerbin, por dois satélites ao mesmo tempo">
+<img src="docs/relay.gif" width="800" alt="Sending experiments from the Mun to Kerbin through two satellites">
 </div>
 
-O Relab sugere o caminho de sinal mais forte, evitando passar pela superfície. Para mudar a rota, clique nos satélites:
+1. Choose the destination. From the Space Center or the Tracking Station, choose the sender too.
+2. Keep the suggested route, or click satellites on the map to change it.
+3. Mark the experiments to send, or mark none to send them all.
 
 <div align="center">
-<img src="docs/rotas.gif" width="800" alt="Clicar nos satélites do mapa troca a rota do sinal">
+<img src="docs/routes.gif" width="800" alt="Changing the route on the map">
+<img src="docs/experiments.png" width="450" alt="The experiment list">
 </div>
 
-- **Mais satélites, mais velocidade.** Os pacotes se dividem por até três caminhos, até o limite da antena de quem envia.
-- **O trecho mais lento manda.** Cada satélite aguenta o que a antena de relay dele aguenta.
-- **Nada se perde.** O experimento só sai da nave depois de chegar inteiro. Sinal fraco só deixa o envio mais lento.
-- **De qualquer lugar.** No Centro Espacial e na Estação de Rastreamento você escolhe qual nave envia, mesmo distante.
+- More satellites add up to three paths, limited by the sender's antenna.
+- The slowest leg sets the speed.
+- Sending only runs at 1x. It stops after 3 seconds without power, signal or antenna.
+- An experiment leaves the sender only after it has fully arrived.
 
-Passe o mouse em um experimento para enviar só ele, ou marque os que quiser. Sem nada marcado, vão todos.
+## Install
 
-<div align="center">
-<img src="docs/experimentos.png" width="450" alt="Lista de experimentos com as opções Enviar só este e Marcar">
-</div>
+1. Install [ModuleManager](https://github.com/sarbian/ModuleManager).
+2. Copy the `GameData/Relab` folder into the game's `GameData` folder.
 
-<details>
-<summary><b>O que pode parar um envio</b></summary>
-<br>
+The manual is in the KSPedia, under **Relab**.
 
-- O envio gasta a energia da antena e continua mesmo com a janela fechada.
-- Acima de 1x de warp ele pausa, e volta quando o tempo normaliza.
-- Sem energia, sinal ou antena por 3 segundos, ele é cancelado e um aviso diz o motivo.
-
-</details>
-
-## Instalar
-
-1. Instale o [ModuleManager](https://github.com/sarbian/ModuleManager).
-2. Copie a pasta `GameData/Relab` para a pasta `GameData` do jogo.
-
-O manual fica dentro do próprio jogo, na KSPedia, categoria **Relab**.
-
-## Compilar
+## Build
 
 ```powershell
-.\build.ps1 -Ksp "C:\caminho\do\Kerbal Space Program"
+.\build.ps1 -Ksp "C:\path\to\Kerbal Space Program"
 ```
-
-O script usa o compilador do .NET Framework e as DLLs do próprio jogo.
