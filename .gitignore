@@ -4,3 +4,4 @@ test/*.dll
 test/*.ps1
 test/*.sh
 __pycache__/
+GameData/Relab/PluginData/settings.cfg

@@ -20,7 +20,7 @@ namespace Relab
             Ui.Round(b, 0, 0, w - 14, 52, Ui.Back, false);
             fill = Ui.Round(b, 0, 0, width, 38, Ui.Green, false); fill.pixelsPerUnitMultiplier = 1.5f; fill.rectTransform.pivot = new Vector2(0, 0.5f); fill.rectTransform.anchoredPosition = new Vector2(-width / 2, 0);
             // o botão é só a parte de dentro, onde fica a carga
-            var hit = Ui.Btn(b, 0, 0, width, 38, Color.white, () => { PlayerPrefs.SetInt(Key, 1 - PlayerPrefs.GetInt(Key, 0)); PlayerPrefs.Save(); next = 0; });
+            var hit = Ui.Btn(b, 0, 0, width, 38, Color.white, () => { Prefs.Set(Key, !Prefs.Get(Key)); next = 0; });
             hit.colors = Ui.Colors(Color.clear, new Color(1, 1, 1, 0.14f), new Color(0, 0, 0, 0.2f)); ((Image)hit.targetGraphic).pixelsPerUnitMultiplier = 1.5f;
             Ui.Round(b, 0, 0, w - 14, 52, Ui.Dim, true);
             // o texto existe duas vezes, no mesmo lugar: da cor do fundo sobre a carga e branco na parte vazia; cada um só aparece no seu lado
@@ -45,7 +45,7 @@ namespace Relab
             double part = max <= 0 ? 0 : Math.Min(1, amount / max);
             float on = width * (float)part; fill.rectTransform.sizeDelta = full.sizeDelta = new Vector2(on, 38); empty.sizeDelta = new Vector2(width - on, 38);
             fill.color = part < 0.15 ? Ui.Red : part < 0.35 ? Ui.Orange : Ui.Green;
-            valueFull.text = valueEmpty.text = max <= 0 ? "-" : PlayerPrefs.GetInt(Key, 0) == 1 ? amount.ToString("N0") + " / " + max.ToString("N0") : (part * 100).ToString("N0") + "%";
+            valueFull.text = valueEmpty.text = max <= 0 ? "-" : Prefs.Get(Key) ? amount.ToString("N0") + " / " + max.ToString("N0") : (part * 100).ToString("N0") + "%";
         }
         Guid ship; double real; Vessel last;
         void Read(Vessel v)

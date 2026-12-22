@@ -19,7 +19,7 @@ namespace Relab
     // A janela do mod, com as abas Lab e Relay
     class LabScreen : MonoBehaviour
     {
-        const string Lock = "RelabScreen", FullKey = "Relab.TelaCheia";
+        const string Lock = "RelabScreen";
         static Vector2 place; static int tab; // onde o jogador deixou a janela, e em que aba
 
         RelabAddon addon; LabPage lab; RelayPage relay; IPage[] pages;
@@ -64,9 +64,9 @@ namespace Relab
             }
             var x = Ui.Btn(win, right - 28, 486, 56, 52, Ui.CloseBack, () => addon.Dismiss()); x.colors = Ui.Colors(Ui.CloseBack, Ui.CloseOver, Ui.CloseDown);
             Ui.Drawing(x.transform, 0, 0, 34, Icons.Cross()).color = Ui.CloseMark;
-            var size = Ui.Btn(win, right - 96, 486, 56, 52, Ui.Track, () => { full = !full; PlayerPrefs.SetInt(FullKey, full ? 1 : 0); PlayerPrefs.Save(); Resize(); });
+            var size = Ui.Btn(win, right - 96, 486, 56, 52, Ui.Track, () => { full = !full; Resize(); });
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
-            full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
+            Resize(); // abre sempre como janela; a tela cheia fica a um clique
             slot = win.childCount; pages = new IPage[2]; Page(addon.Busy ? 0 : tab);
             title = Ui.Txt(win, Ui.RightX, 500, 950, 66, 60, Ui.Bright, ""); title.enableWordWrapping = false; phase = Ui.Txt(win, Ui.RightX, 461, 950, 34, 30, Ui.Dim, "");
             atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Txt(win, -238, 486, 100, 44, 40, Ui.Bright, "", TextAlignmentOptions.Left);

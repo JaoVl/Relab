@@ -98,7 +98,7 @@ namespace Relab
             var signals = ship == null ? null : new Signals(ship); ReadPlaces(signals);
             dest = busy ? job.To : ship == null ? null : FlightGlobals.Vessels.FirstOrDefault(v => v.id == target && v != ship && Storage.Has(v));
             route = busy ? job.Path : dest == null ? null : on == null ? signals.Best(dest) : Signals.Pick(ship, dest, on);
-            if (job != null && job != heard && !job.Running) { heard = job; if (job.Result != "parado") Sound.Play(job.Failed ? Tone.Fail : Tone.Done, 1.3f); }
+            if (job != null && job != heard && !job.Running) { heard = job; if (job.Result != "parado") Sound.Play(job.Failed ? Tone.Fail : Tone.Done); }
             // com um destino escolhido, o clique nos satélites muda a rota; as outras naves continuam trocando o destino
             var relays = signals == null ? new List<Vessel>() : signals.Relays; bool routing = dest != null && !choosing;
             map.ships = busy ? new List<Vessel>() : spots.Where(p => p.holds && !(routing && relays.Contains(p.v))).Select(p => p.v).ToList(); map.ghost = ship == null; map.senders = Sending;

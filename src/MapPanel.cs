@@ -544,7 +544,7 @@ namespace Relab
             for (int n = 1; n < pts.Count; n++) { if (dim[n]) continue; var c = Ui.Orange; c.a = 0.6f; lines.Line(pts[n - 1], pts[n], c, 2.5f); }
             if (!flowing || flows[lane] < 0) return;
             float head = flows[lane] % (1 + tail), before = befores[lane]; if (head < before) before = -1;
-            if (lane == 0) for (int n = 0; n < touch.Count; n++) if (touch[n] > before && touch[n] <= head) Sound.Play(n == 0 ? Tone.Send : n == touch.Count - 1 ? Tone.Arrive : Tone.Hop);
+            if (lane == 0) for (int n = 0; n < touch.Count; n++) if (touch[n] > before && touch[n] <= head) Sound.Play(n == 0 ? Tone.Send : n == touch.Count - 1 ? Tone.Arrive : Tone.Hop, (int)(flows[lane] / (1 + tail)));
             befores[lane] = head; var tip = new Color(1, 0.9f, 0.68f);
             // a cauda clareia e engrossa até a cabeça, em pedaços pequenos para o gradiente ficar liso
             const int parts = 70;
