@@ -5,12 +5,22 @@ using UnityEngine.UI;
 
 namespace Relab
 {
-    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; public RowMenu menu; }
+    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; public RowMenu menu; public CanvasGroup group; }
 
-    // Opções que aparecem na linha com o mouse em cima, no lugar do texto de baixo
+    // Botões que aparecem por cima da linha, escurecida, com o mouse nela
     class RowMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        public Button only, mark; public TextMeshProUGUI markText; public bool Over { get; private set; }
+        public CanvasGroup layer; public Button only, mark, drop; public PointerOver onOnly, onMark, onDrop; public RawImage onlySign, markSign, dropSign; public TextMeshProUGUI tip; public float armed; // até quando o segundo clique descarta
+        public bool Over { get; private set; } public bool Armed { get { return Time.unscaledTime < armed; } }
+        public void OnPointerEnter(PointerEventData e) { Over = true; }
+        public void OnPointerExit(PointerEventData e) { Over = false; armed = 0; }
+        void OnDisable() { Over = false; armed = 0; if (layer != null) { layer.alpha = 0; layer.gameObject.SetActive(false); } }
+    }
+
+    // O mouse está em cima deste botão?
+    class PointerOver : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public bool Over { get; private set; }
         public void OnPointerEnter(PointerEventData e) { Over = true; }
         public void OnPointerExit(PointerEventData e) { Over = false; }
         void OnDisable() { Over = false; }
@@ -22,6 +32,8 @@ namespace Relab
         const float RowH = 88, Gap = 8, W = 520;
         public static readonly Color White = new Color32(232, 234, 240, 255), Gray = new Color32(84, 82, 92, 255);
         static readonly Color GrayText = new Color32(118, 116, 126, 255), Glow = new Color32(62, 61, 68, 255);
+        // véu da linha com o mouse, e o verde e o azul dos botões dele com o mouse em cima e apertados
+        static readonly Color Shade = new Color32(14, 13, 18, 232), LimeOver = new Color32(218, 255, 110, 255), LimeDown = new Color32(142, 191, 0, 255), BlueOver = new Color32(134, 196, 255, 255), BlueDown = new Color32(52, 122, 196, 255);
 
         public readonly TextMeshProUGUI title, count, empty;
         public void Show(bool on) { root.gameObject.SetActive(on); }
@@ -51,10 +63,11 @@ namespace Relab
             var r = new Row(); var b = Ui.Btn(content, 0, 0, W, RowH, Color.clear, click); r.rt = (RectTransform)b.transform;
             b.transition = Selectable.Transition.None; b.targetGraphic.canvasRenderer.SetColor(Color.white); b.targetGraphic.color = new Color(0, 0, 0, 0.004f);
             r.rt.anchorMin = r.rt.anchorMax = new Vector2(0.5f, 1f);
+            r.group = r.rt.gameObject.AddComponent<CanvasGroup>(); r.group.alpha = 0; // só aparece depois de pintada, já no lugar
             r.fill = Ui.Round(r.rt, 0, 0, W, RowH, Color.clear, false); 
             // o andamento enche a linha inteira de cor; a máscara segura o canto redondo do lado esquerdo
             var hole = Ui.Round(r.rt, 0, 0, W, RowH, Color.white, false); hole.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            r.bar = Ui.Box(hole.transform, 0, 0, W, RowH, Ui.Lime); r.bar.raycastTarget = false; r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2, 0);
+            r.bar = Ui.Box(hole.transform, 0, 0, W, RowH, Ui.Lime); r.bar.raycastTarget = false; r.bar.enabled = false; r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2, 0);
             r.edge = Ui.Round(r.rt, 0, 0, W, RowH, White, true);
             r.icon = Ui.Drawing(r.rt, -W / 2 + 48, 0, 60, icon); r.side = Ui.Drawing(r.rt, W / 2 - 46, 0, 56, side);
             r.title = Ui.Lcd(Ui.Txt(r.rt, 2, 23, 336, 30, 24, White, name, TextAlignmentOptions.Left)); r.title.enableAutoSizing = true; r.title.fontSizeMin = 17; r.title.fontSizeMax = 24;
@@ -62,20 +75,38 @@ namespace Relab
             r.state = Ui.Txt(r.rt, 2, -25, 336, 22, 15, White, "", TextAlignmentOptions.Left);
             return r;
         }
-        public void Menu(Row r, string only, UnityEngine.Events.UnityAction send, UnityEngine.Events.UnityAction mark)
+        public void Menu(Row r, UnityEngine.Events.UnityAction send, UnityEngine.Events.UnityAction mark, UnityEngine.Events.UnityAction discard)
         {
             var m = r.menu = r.rt.gameObject.AddComponent<RowMenu>();
-            m.only = Ui.Btn(r.rt, -84, -25, 164, 32, Ui.Track, send); Option(m.only, only, Ui.Lime); m.mark = Ui.Btn(r.rt, 70, -25, 128, 32, Ui.Track, mark); m.markText = Option(m.mark, "", Ui.Bright);
-            Options(r, false, false, "");
+            var box = Ui.Node("menu", r.rt, 0, 0, W, RowH); m.layer = box.gameObject.AddComponent<CanvasGroup>(); m.layer.alpha = 0;
+            Ui.Round(box, 0, 0, W - 5, RowH - 5, Shade, false); // por dentro do contorno, que continua à vista
+            m.only = Square(box, -62, send, Icons.Send(), out m.onOnly, out m.onlySign); m.only.colors = Ui.Colors(Ui.Lime, LimeOver, LimeDown);
+            m.mark = Square(box, 0, mark, Icons.Check(), out m.onMark, out m.markSign);
+            m.drop = Square(box, 62, () => { if (m.Armed) { m.armed = 0; discard(); } else m.armed = Time.unscaledTime + 3; }, Icons.Trash(), out m.onDrop, out m.dropSign);
+            m.tip = Ui.Txt(box, 0, -30, 260, 18, 15, Ui.Bright, "");
+            box.gameObject.SetActive(false);
         }
-        static TextMeshProUGUI Option(Button b, string text, Color c)
+        static Button Square(Transform p, float x, UnityEngine.Events.UnityAction click, Texture2D symbol, out PointerOver over, out RawImage sign)
         {
-            foreach (var i in b.GetComponentsInChildren<Image>()) i.pixelsPerUnitMultiplier = 2.4f; // cantos menores, do tamanho do botão
-            var t = Ui.Txt(b.transform, 0, 0, ((RectTransform)b.transform).sizeDelta.x - 12, 26, 16, c, text); t.enableAutoSizing = true; t.fontSizeMin = 11; t.fontSizeMax = 16; return t;
+            var b = Ui.Btn(p, x, 6, 48, 48, Ui.Track, click);
+            foreach (var i in b.GetComponentsInChildren<Image>()) i.pixelsPerUnitMultiplier = 1.6f; // cantos menores, do tamanho do botão
+            over = b.gameObject.AddComponent<PointerOver>(); sign = Ui.Drawing(b.transform, 0, 0, 32, symbol); return b;
         }
-        public void Options(Row r, bool on, bool ready, string mark)
+        // Chamado a cada quadro. "can": o experimento ainda pode ser mexido; "ready": há destino, rota e antena
+        public void Options(Row r, bool can, bool ready, bool marked)
         {
-            if (r.menu == null) return; r.menu.only.gameObject.SetActive(on); r.menu.mark.gameObject.SetActive(on); r.state.enabled = !on; r.menu.only.interactable = ready; r.menu.markText.text = mark;
+            var m = r.menu; if (m == null) return;
+            bool show = can && m.Over; if (!show) m.armed = 0;
+            float a = show ? Mathf.MoveTowards(m.layer.alpha, 1, Time.unscaledDeltaTime / 0.12f) : can ? Mathf.MoveTowards(m.layer.alpha, 0, Time.unscaledDeltaTime / 0.12f) : 0;
+            m.layer.alpha = a; m.layer.blocksRaycasts = show; m.layer.gameObject.SetActive(show || a > 0);
+            if (!m.layer.gameObject.activeSelf) return;
+            bool armed = m.Armed;
+            m.only.interactable = ready; m.onlySign.color = ready ? Ui.Back : new Color(Ui.Bright.r, Ui.Bright.g, Ui.Bright.b, 0.45f);
+            m.mark.colors = marked ? Ui.Colors(Ui.Blue, BlueOver, BlueDown) : Ui.Colors(Ui.Track, Ui.Over, Ui.Down); m.markSign.color = marked ? Ui.Back : Ui.Bright;
+            m.drop.colors = armed ? Ui.Colors(Ui.Red, Ui.Red, Ui.CloseOver) : Ui.Colors(Ui.Track, Ui.CloseBack, Ui.CloseDown); m.dropSign.color = armed ? Ui.Bright : m.onDrop.Over ? (Color)Ui.Red : Ui.Bright;
+            var on = !show ? null : m.onOnly.Over ? m.onOnly : m.onMark.Over ? m.onMark : m.onDrop.Over ? m.onDrop : null;
+            m.tip.text = on == null ? "" : Text.L(on == m.onOnly ? "rlOnly" : on == m.onMark ? marked ? "rlUnmark" : "rlMark" : armed ? "rlSure" : "rlDiscard");
+            if (on != null) m.tip.rectTransform.anchoredPosition = new Vector2(((RectTransform)on.transform).anchoredPosition.x, -30);
         }
         public void Remove(Row r) { Object.Destroy(r.rt.gameObject); }
         public void Fit(int rows, bool top) { content.sizeDelta = new Vector2(536, Mathf.Max(height, rows * (RowH + Gap))); if (top) content.anchoredPosition = Vector2.zero; }
@@ -87,7 +118,7 @@ namespace Relab
         }
         public void Paint(Row r, Color line, bool glow, bool dim, string state, float progress)
         {
-            bool active = progress >= 0;
+            bool active = progress >= 0; r.group.alpha = 1;
             r.edge.color = r.icon.color = r.side.color = line; r.fill.color = glow ? Glow : Color.clear;
             r.title.color = dim ? GrayText : Ui.Bright; r.place.color = dim ? GrayText : Ui.Dim; r.state.color = active ? line : r.place.color; r.state.text = state;
             r.bar.enabled = active; r.bar.color = new Color(line.r, line.g, line.b, 0.24f); r.bar.rectTransform.sizeDelta = new Vector2(W * Mathf.Max(0, progress), RowH);

@@ -17,6 +17,7 @@ namespace Relab
         readonly RelabAddon addon; readonly ListPanel cargo, places; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice;
         readonly Button pick, origin, send, stop; readonly TextMeshProUGUI pickText, originText, sendText; readonly Radio radio;
         readonly Dictionary<string, Row> rows = new Dictionary<string, Row>(); readonly HashSet<string> marked = new HashSet<string>(); // sem nada marcado, envia todos
+        bool fresh; // linhas recém-criadas: pintar já, no mesmo quadro
         List<CargoItem> items = new List<CargoItem>(); List<Place> spots = new List<Place>(); string itemsKey, spotsKey; int list; bool choosing { get { return list > 0; } } // 0 = experimentos, 1 = destinos, 2 = naves que podem enviar
         static HashSet<Guid> on; // satélites ligados pela pessoa; nulo = rota automática
         readonly Button auto; readonly TextMeshProUGUI hint;
@@ -63,7 +64,13 @@ namespace Relab
         public void Send() { Dispatch(Picked); }
         // Só um experimento, sem mexer no que está marcado
         public void Only(string id) { Dispatch(items.Where(i => !i.sent && i.key == id).Take(1).ToList()); }
-        void Mark(string id) { if (!Busy && !marked.Remove(id)) marked.Add(id); }
+        void Mark(string id) { if (!Busy && items.Any(i => !i.sent && i.key == id) && !marked.Remove(id)) marked.Add(id); }
+        // Apaga o experimento da nave, carregada ou distante. Quem pede a confirmação é o botão.
+        void Discard(string id)
+        {
+            var item = Busy ? null : items.FirstOrDefault(i => !i.sent && i.key == id); if (item == null || !item.Exists) return;
+            item.Remove(); marked.Remove(id); Text.Log("descartado " + item.data.subjectID); Read();
+        }
         void Dispatch(List<CargoItem> what)
         {
             if (Busy || dest == null || route == null || antenna == null || what.Count == 0) return;
@@ -85,19 +92,23 @@ namespace Relab
             var relays = signals == null ? new List<Vessel>() : signals.Relays; bool routing = dest != null && !choosing;
             map.ships = busy ? new List<Vessel>() : spots.Where(p => p.holds && !(routing && relays.Contains(p.v))).Select(p => p.v).ToList(); map.ghost = ship == null; map.senders = Sending;
             map.Show(ship ?? map.ships.FirstOrDefault() ?? FlightGlobals.Vessels.FirstOrDefault(Storage.Craft), true); map.relays = relays; map.net.Clear(); if (signals != null) { map.net = signals.Net(ship, dest); } map.on = on; map.Aim(dest, route);
+            if (fresh) { fresh = false; PaintRows(); }
         }
         void ReadCargo(RelayJob job)
         {
             var list = CargoItem.On(ship);
             if (job != null && job.From == ship) list.AddRange(job.Items.Where(i => i.sent)); // os enviados ficam no fim, em cinza
             string k = (ship == null ? "" : ship.id.ToString()) + string.Join("|", list.Select(i => Id(i)).ToArray());
-            items = list; if (k == itemsKey) return;
-            itemsKey = k; foreach (var r in rows.Values) cargo.Remove(r);
-            rows.Clear(); marked.IntersectWith(items.Where(i => !i.sent).Select(i => i.key).ToList());
+            var were = items.Where(i => !i.sent && marked.Contains(i.key)).ToList(); items = list; if (k == itemsKey) return;
+            // a numeração de experimentos repetidos muda quando um sai: a marca acompanha o dado, não o número
+            itemsKey = k; marked.Clear(); marked.UnionWith(items.Where(i => !i.sent && were.Any(i.Same)).Select(i => i.key).ToList());
+            var heights = rows.ToDictionary(p => p.Key, p => p.Value.y); foreach (var r in rows.Values) cargo.Remove(r);
+            rows.Clear(); fresh = true;
             foreach (var i in items)
             {
                 string id = Id(i); if (rows.ContainsKey(id)) continue;
-                rows[id] = cargo.Add(Icons.Experiment(i.info.kind), i.info.body == "" ? null : Icons.Planet(i.info.body), i.info.title, i.info.place, () => Mark(id)); if (!i.sent) cargo.Menu(rows[id], Text.L("rlOnly"), () => Only(id), () => Mark(id));
+                rows[id] = cargo.Add(Icons.Experiment(i.info.kind), i.info.body == "" ? null : Icons.Planet(i.info.body), i.info.title, i.info.place, () => Mark(id)); if (!i.sent) cargo.Menu(rows[id], () => Only(id), () => Mark(id), () => Discard(id));
+                float y; if (heights.TryGetValue(id, out y)) rows[id].y = y; // as que sobram deslizam até o novo lugar
             }
             cargo.Fit(rows.Count, false); cargo.empty.text = ship == null ? Text.L("rlPickFrom") : rows.Count == 0 ? Text.L("rlEmpty") : "";
         }
@@ -112,7 +123,7 @@ namespace Relab
             if (k == spotsKey) foreach (var p in list) p.row = spots.First(o => o.v.id == p.v.id).row;
             else
             {
-                spotsKey = k; foreach (var p in spots) places.Remove(p.row);
+                spotsKey = k; fresh = true; foreach (var p in spots) places.Remove(p.row);
                 foreach (var p in list)
                 {
                     var v = p.v; bool can = p.holds;
@@ -136,16 +147,8 @@ namespace Relab
             map.Flow(busy && job.Speed > 0, busy);
             bool free = !busy && !choosing && dest != null && antenna != null; bool pointing = !busy && map.Choosable && (choosing || dest == null) && map.ships.Count > 0; hint.gameObject.SetActive(pointing || (free && on == null && map.relays.Count > 0)); hint.text = Text.L(pointing ? Sending ? "mapFrom" : "mapTo" : "rlHint"); auto.gameObject.SetActive(free && on != null);
 
-            int chosen = Marked.Count; bool ready = !busy && dest != null && route != null && antenna != null; for (int n = 0; n < items.Count; n++) PaintCargo(items[n], n, busy ? job : null, ready);
+            int chosen = Marked.Count; PaintRows();
             cargo.count.text = items.Count == 0 ? "" : chosen == 0 ? Text.L("rlHas", items.Count(i => !i.sent).ToString()) : Text.L("rlChosen", chosen.ToString(), items.Count(i => !i.sent).ToString());
-            for (int n = 0; n < spots.Count; n++)
-            {
-                var p = spots[n]; bool sel = p.v.id == (Sending ? source : target); places.Place(p.row, n);
-                if (Sending) { places.Paint(p.row, sel ? Ui.Lime : p.holds ? ListPanel.White : ListPanel.Gray, sel, !p.holds, p.holds ? Text.L("rlHas", p.amount.ToString()) : Text.L("rlEmpty"), -1); continue; }
-                places.Paint(p.row, sel ? Ui.Lime : p.route == null || !p.holds ? ListPanel.Gray : ListPanel.White, sel, p.route == null || !p.holds,
-                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.signal * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
-            }
-
             originText.text = list == 2 ? Text.L("rlBack") : ship == null ? Text.L("rlPickFrom") : Text.L("rlFrom", ship.GetDisplayName());
             pickText.text = (list == 1 ? Text.L("rlBack") : dest == null ? Text.L("rlPick") : Text.L("rlTo", dest.GetDisplayName())) + "";
             sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=21>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
@@ -158,6 +161,18 @@ namespace Relab
             radio.Draw(dest != null ? dest.mainBody : ship != null ? ship.mainBody : null, busy && now > 0, now <= 0 ? 0 : busy ? 0.8f + Mathf.Min(1, (float)now / 20) : 0.25f);
             energy.Update(ship);
         }
+        void PaintRows()
+        {
+            var job = addon.Relay; bool busy = Busy, ready = !busy && dest != null && route != null && antenna != null;
+            for (int n = 0; n < items.Count; n++) PaintCargo(items[n], n, busy ? job : null, ready);
+            for (int n = 0; n < spots.Count; n++)
+            {
+                var p = spots[n]; bool sel = p.v.id == (Sending ? source : target); places.Place(p.row, n);
+                if (Sending) { places.Paint(p.row, sel ? Ui.Lime : p.holds ? ListPanel.White : ListPanel.Gray, sel, !p.holds, p.holds ? Text.L("rlHas", p.amount.ToString()) : Text.L("rlEmpty"), -1); continue; }
+                places.Paint(p.row, sel ? Ui.Lime : p.route == null || !p.holds ? ListPanel.Gray : ListPanel.White, sel, p.route == null || !p.holds,
+                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.signal * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
+            }
+        }
         void PaintCargo(CargoItem i, int n, RelayJob job, bool ready)
         {
             Row r; if (!rows.TryGetValue(Id(i), out r)) return;
@@ -166,7 +181,7 @@ namespace Relab
             cargo.Place(r, n);
             cargo.Paint(r, i.sent || !on ? ListPanel.Gray : p >= 0 ? Ui.Orange : mark ? Ui.Blue : ListPanel.White, mark, i.sent || !on,
                 i.sent ? Text.L("rlSentRow", mits) : p >= 0 ? Text.L("rlRow", (p * 100).ToString("N0")) : mits + (job != null ? on ? "  -  " + Text.L("expWait") : "" : mark ? "  -  " + Text.L("rlOn") : ""), p);
-            cargo.Options(r, r.menu != null && r.menu.Over && job == null && !i.sent, ready, Text.L(mark ? "rlUnmark" : "rlMark"));
+            cargo.Options(r, job == null && !i.sent, ready, mark);
         }
     }
 }
