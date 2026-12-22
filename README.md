@@ -92,7 +92,7 @@ The same three pages are in the game, in the KSPedia, under **Relab**.
 
 ## Performance
 
-Made to run on weak computers. With the window closed it only does a few light checks. With it open, the mod uses between 0.2 and 1.5 ms of each frame and about 65 MB of image memory (measured at 1080p on a Ryzen 7 5700X with an RTX 5060).
+Made to run on weak computers. With the window closed it only does a few light checks. With it open, the mod uses between 0.2 and 1.4 ms of each frame and about 65 to 80 MB of image memory (measured at 1080p on a Ryzen 7 5700X with an RTX 5060).
 
 - On a slow computer, texts and lists refresh less often by themselves.
 - On graphics cards with 2 GB or less, the map uses smaller images.
