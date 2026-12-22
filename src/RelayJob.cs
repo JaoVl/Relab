@@ -11,6 +11,7 @@ namespace Relab
     {
         internal readonly Vessel From, To; internal readonly List<CargoItem> Items; internal Route Path; readonly HashSet<Guid> on; // os satélites escolhidos; nulo = o jogo escolhe
         public bool Running = true; public string Phase = "", Result = ""; public int Done, Current, Packet, Packets; public double Speed;
+        public double Analysis = -1; // de 0 a 1 enquanto a peça analisa a amostra, antes de enviar
         readonly double total; double before, now, landed; // "landed" = quanto dos dados chegou de verdade
 
         internal RelayJob(Vessel from, Vessel to, List<CargoItem> items, HashSet<Guid> on) { this.on = on == null ? null : new HashSet<Guid>(on); From = from; To = to; Items = items; foreach (var i in items) total += i.data.dataAmount; }
@@ -18,7 +19,7 @@ namespace Relab
         public double Total { get { return total; } }
         public double Sent { get { return before + now; } }
         public float Progress { get { return total <= 0 ? 1 : (float)Math.Min(1, Sent / total); } }
-        internal float ProgressOf(CargoItem i) { return Running && Current < Items.Count && Items[Current] == i ? (float)Math.Min(1, now / Math.Max(0.001, i.data.dataAmount)) : -1; }
+        internal float ProgressOf(CargoItem i) { return Running && Analysis >= 0 && Current < Items.Count && Items[Current] == i ? (float)Analysis : Running && Current < Items.Count && Items[Current] == i ? (float)Math.Min(1, now / Math.Max(0.001, i.data.dataAmount)) : -1; }
 
         // Sinal fraco deixa o envio mais lento e perde parte dos dados (Route.Keep); 100% é a velocidade cheia da antena, sem perda
         internal static double Rate(IScienceDataTransmitter t, Route r) { return t == null || r == null ? 0 : Math.Min(t.DataRate * Signals.Pass(r.first), r.Flow); }
@@ -37,7 +38,7 @@ namespace Relab
             if (p.partInfo == null || p.partInfo.partPrefab == null) return false;
             var m = p.FindModule("ModuleDeployableAntenna"); return m == null || m.moduleValues.GetValue("deployState") == "EXTENDED";
         }
-        void Finish(string result, string text) { Result = result; Phase = text; Running = false; Speed = 0; Text.Show(text); }
+        void Finish(string result, string text) { Analysis = -1; Result = result; Phase = text; Running = false; Speed = 0; Text.Show(text); }
         public void Cancel() { if (Running) Finish("parado", Text.L("rlStopped")); }
 
         // Espera um pouco antes de desistir: a energia ou o sinal podem voltar sozinhos
@@ -50,7 +51,7 @@ namespace Relab
             bool near = From.loaded; float look = 0, stuck = 0; IScienceDataTransmitter antenna = null; int stay = 0;
             for (Current = 0; Current < Items.Count; Current++)
             {
-                var item = Items[Current]; now = 0; double size = Math.Max(0.001, item.data.dataAmount), good = 0;
+                var item = Items[Current]; now = 0; double size = Math.Max(0.001, item.data.dataAmount), good = 0; var lab = Analyzer.On(From); double pass = Analyzer.Share(item.data, lab), whole = Analyzer.Seconds(item.data, lab), left = whole;
                 while (now < size)
                 {
                     yield return new WaitForFixedUpdate();
@@ -60,9 +61,17 @@ namespace Relab
                     if (TimeWarp.CurrentRateIndex > 0 && TimeWarp.WarpMode == TimeWarp.Modes.HIGH) { Phase = Text.L("rlPaused"); continue; }
                     if (antenna == null) { Phase = Text.L("rlNoAntenna"); if (Late(ref stuck)) { Finish("antena", Text.L("rlNoAntenna")); yield break; } continue; }
                     if (Path == null) { Phase = Text.L("rlNoSignal"); if (Late(ref stuck)) { Finish("sinal", Text.L("rlNoSignal")); yield break; } continue; }
+                    if (left > 0)
+                    {
+                        if (near && lab == null) { Finish("peca", Text.L("anLost")); yield break; } // a peça foi destruída no meio
+                        double need = Math.Min(left, TimeWarp.fixedDeltaTime), had = Math.Max(0, Math.Min(1, Battery.Draw(From, antenna, need * lab.power))); left -= need * had; if (left < 1e-4) left = 0;
+                        if (near && had >= 0.05) lab.Work(); Analysis = left > 0 ? 1 - left / whole : -1;
+                        Phase = had < 0.05 ? Text.L("rlNoPower") : Text.L("anBusy"); if (had >= 0.05) stuck = 0; else if (Late(ref stuck)) { Finish("energia", Text.L("rlStopPower")); yield break; }
+                        continue;
+                    }
                     double step = Math.Min(want * TimeWarp.fixedDeltaTime, size - now), cost = step * antenna.DataResourceCost;
                     double got = Battery.Draw(From, antenna, cost);
-                    double moved = step * Math.Max(0, Math.Min(1, got)); now += moved; good += moved * Path.Keep; if (size - now < 1e-4) now = size;
+                    double moved = step * Math.Max(0, Math.Min(1, got)); now += moved; good += moved * Path.Keep * pass; if (size - now < 1e-4) now = size;
                     Speed = want * got; double packet = Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize); Packets = (int)Math.Ceiling(total / packet); Packet = Math.Min(Packets, (int)(Sent / packet) + 1);
                     Phase = got < 0.05 ? Text.L("rlNoPower") : Text.L("rlSending") + "  -  " + Text.L("rlPacket", Packet.ToString("N0"), Packets.ToString("N0"));
                     if (got >= 0.05) stuck = 0; else if (Late(ref stuck)) { Finish("energia", Text.L("rlStopPower")); yield break; }

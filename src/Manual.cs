@@ -81,7 +81,7 @@ namespace Relab
             }
             Ui.Drawing(box, a.x, 14, 130, Icons.Ship(true)).color = Ui.Lime; Ui.Txt(box, a.x, -80, 300, 40, 38, Ui.Lime, Text.L("manFrom"));
             Ui.Drawing(box, z.x, 14, 130, Icons.Ship(true)); Ui.Txt(box, z.x, -80, 300, 40, 38, Ui.Bright, "6 Mits/s");
-            Step(p, 0, 20, Icons.Experiment("sample"), Ui.Lime, "manSend"); Step(p, 1, 20, Icons.Beacon(), Ui.Orange, "manRoute"); Step(p, 2, 20, Icons.Clock(), Ui.Bright, "manPack");
+            Step(p, 0, 20, Icons.Ship(true), Ui.Lime, "manSend"); Step(p, 1, 20, Icons.Beacon(), Ui.Orange, "manRoute"); Step(p, 2, 20, Icons.Experiment("sample"), Ui.Blue, "manPiece");
             Step(p, 3, 20, Icons.Ship(false), Ui.Orange, "manTwo"); Step(p, 4, 20, Icons.Dish(), Ui.Green, "manSignal"); Step(p, 5, 20, Icons.Bolt(), Ui.Yellow, "manPower");
         }
         static void Lab(Transform p)

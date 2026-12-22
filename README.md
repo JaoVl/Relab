@@ -53,6 +53,31 @@ Send experiments from one ship to another through your satellites.
 - Sending only runs at 1x. It stops after 3 seconds without power, signal or antenna.
 - An experiment leaves the sender only after it has fully arrived.
 
+## Sample Analyzer
+
+A jar of goo does not travel by radio. Put this part on the sending vessel and Relab studies each sample before sending it, using a little time and power.
+
+<div align="center">
+<img src="docs/analyzer.png" width="800" alt="The Sample Analyzer part, with its sample carousel and its screen">
+</div>
+
+Without the part, at most this much arrives, even at 100% signal:
+
+| Experiment | Arrives |
+|---|---|
+| Crew and EVA reports | 100% |
+| Magnetometer, atmosphere analysis | 60% |
+| Temperature, pressure | 50% |
+| Seismic | 45% |
+| Gravity, infrared telescope | 40% |
+| Materials Study | 35% |
+| Mystery Goo | 30% |
+| Surface sample | 25% |
+
+- It is unlocked with **Scanning Tech**, one step after the laboratory.
+- These are the game's own transmission values. Relab shows them before you send.
+- To send everything without the part, turn the rule off in the difficulty settings, under **Relab**.
+
 ## Install
 
 1. Install [ModuleManager](https://github.com/sarbian/ModuleManager).

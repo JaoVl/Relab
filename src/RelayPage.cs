@@ -21,7 +21,7 @@ namespace Relab
         List<CargoItem> items = new List<CargoItem>(); List<Place> spots = new List<Place>(); string itemsKey, spotsKey; int list; bool choosing { get { return list > 0; } } // 0 = experimentos, 1 = destinos, 2 = naves que podem enviar
         static HashSet<Guid> on; // satélites ligados pela pessoa; nulo = rota automática
         readonly Button auto; readonly TextMeshProUGUI hint;
-        RelayJob heard; Vessel ship, dest; Route route; IScienceDataTransmitter antenna;
+        ModuleRelabAnalyzer lab; RelayJob heard; Vessel ship, dest; Route route; IScienceDataTransmitter antenna;
         public RectTransform Root { get; private set; }
 
         public RelayPage(RelabAddon a, Transform win)
@@ -93,7 +93,7 @@ namespace Relab
             soon = 0; var job = addon.Relay; bool busy = Busy;
             var before = ship; ship = busy ? job.From : HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : Origin();
             if (before != null && ship != before) on = null;
-            antenna = RelayJob.Antenna(ship);
+            antenna = RelayJob.Antenna(ship); lab = Analyzer.On(ship);
             ReadCargo(job);
             var signals = ship == null ? null : new Signals(ship); ReadPlaces(signals);
             dest = busy ? job.To : ship == null ? null : FlightGlobals.Vessels.FirstOrDefault(v => v.id == target && v != ship && Storage.Has(v));
@@ -149,7 +149,7 @@ namespace Relab
         {
             if (Time.unscaledTime < soon) { Slide(); return; }
             soon = Time.unscaledTime + Ui.Beat;
-            var job = addon.Relay; bool busy = Busy, mine = job != null && job.From == ship && (busy || job.To == dest); var picked = Picked; double size = picked.Sum(i => i.data.dataAmount);
+            var job = addon.Relay; bool busy = Busy, mine = job != null && job.From == ship && (busy || job.To == dest); var picked = Picked; double size = picked.Sum(i => i.data.dataAmount), study = busy ? 0 : picked.Sum(i => Analyzer.Seconds(i.data, lab)); // a análise vem antes do envio de cada um
             if (busy) route = job.Path;
             double rate = RelayJob.Rate(antenna, route); string hops = route == null ? Text.L("rlSignal") : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlSignal") + "  -  " + Text.L("rlJumps", route.Jumps.ToString());
             title.text = ship == null ? "Relay" : Text.Name(ship) + (dest == null ? "" : "  >  " + Text.Name(dest));
@@ -164,15 +164,15 @@ namespace Relab
             cargo.count.text = items.Count == 0 ? "" : chosen == 0 ? Text.Count("rlHas", items.Count(i => !i.sent)) : Text.L("rlChosen", chosen.ToString(), items.Count(i => !i.sent).ToString());
             originText.text = list == 2 ? Text.L("rlBack") : ship == null ? Text.L("rlPickFrom") : Text.L("rlFrom", Text.Name(ship));
             pickText.text = (list == 1 ? Text.L("rlBack") : dest == null ? Text.L("rlPick") : Text.L("rlTo", Text.Name(dest))) + "";
-            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=78%>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
+            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=78%>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate + study) : "-") + "</size>";
             pick.gameObject.SetActive(!busy); origin.gameObject.SetActive(!busy && !HighLogic.LoadedSceneIsFlight); send.gameObject.SetActive(!busy); stop.gameObject.SetActive(busy);
             pick.interactable = ship != null; send.interactable = dest != null && route != null && antenna != null && picked.Count > 0;
 
             float d = mine ? job.Progress : 0; double strong = route == null ? 0 : route.Keep, now = busy ? job.Speed : rate, todo = busy ? job.Total - job.Sent : size, packet = antenna == null ? 1 : Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize);
             radio.Numbers((d * 100).ToString("N0") + "%", (strong * 100).ToString("N0") + "%", hops,
-                now > 0 ? now.ToString("N1") + " Mits/s" : "-", now > 0 && todo > 0 ? Text.Time(todo / now) : "-", antenna == null ? "-" : (todo * antenna.DataResourceCost).ToString("N0"), antenna == null ? "-" : Math.Ceiling(todo / packet).ToString("N0"));
+                now > 0 ? now.ToString("N1") + " Mits/s" : "-", now > 0 && todo > 0 ? Text.Time(todo / now + study) : "-", antenna == null ? "-" : (todo * antenna.DataResourceCost + (lab == null ? 0 : study * lab.power)).ToString("N0"), antenna == null ? "-" : Math.Ceiling(todo / packet).ToString("N0"));
             to = dest != null ? dest.mainBody : ship != null ? ship.mainBody : null; live = busy && now > 0; pace = now <= 0 ? 0 : busy ? 0.8f + Mathf.Min(1, (float)now / 20) : 0.25f; radio.Draw(to, live, pace);
-            energy.Update(ship); confirm.Update(dest, route, route == null || route.Jumps <= 1 ? hops : phase.text, Ready);
+            energy.Update(ship); confirm.Update(dest, route, lab, route == null || route.Jumps <= 1 ? hops : phase.text, Ready);
         }
         // Entre uma pintura e outra só anda o que se move: as linhas, o menu delas e o painel da antena
         float soon, pace; CelestialBody to; bool live;
@@ -209,10 +209,10 @@ namespace Relab
         {
             Row r; if (!rows.TryGetValue(Id(i), out r)) return;
             var going = job == null ? null : job.Items.FirstOrDefault(o => o.Same(i)); float p = going == null || i.sent ? -1 : job.ProgressOf(going);
-            bool on = job == null || going != null, mark = job == null && !i.sent && marked.Contains(i.key); double keep = i.sent ? i.kept : job == null && route != null ? route.Keep : 1; string mits = Worths(i, keep);
+            bool on = job == null || going != null, mark = job == null && !i.sent && marked.Contains(i.key); double keep = i.sent ? i.kept : job == null && route != null ? route.Keep * Analyzer.Share(i.data, lab) : 1; string mits = Worths(i, keep);
             cargo.Place(r, n);
             cargo.Paint(r, i.sent || !on ? ListPanel.Gray : p >= 0 ? Ui.Orange : mark ? Ui.Blue : ListPanel.White, mark, i.sent || !on,
-                i.sent ? Text.L("rlSentRow", mits) : p >= 0 ? Text.L("rlRow", (p * 100).ToString("N0")) : mits + (job != null && on ? "  -  " + Text.L("expWait") : ""), p);
+                i.sent ? Text.L("rlSentRow", mits) : p >= 0 ? Text.L(job.Analysis >= 0 ? "anRow" : "rlRow", (p * 100).ToString("N0")) : mits + (job != null && on ? "  -  " + Text.L("expWait") : ""), p);
             cargo.Options(r, job == null && !i.sent, ready, mark);
         }
     }

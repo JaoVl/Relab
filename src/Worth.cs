@@ -24,13 +24,13 @@ namespace Relab
             var s = Subject(d.subjectID); return s == null ? -1 : ResearchAndDevelopment.GetScienceValue((float)(d.dataAmount * keep), d.scienceValueRatio, s, 1) * Gain;
         }
         // Repetidos do mesmo assunto dividem o que ainda resta dele
-        public static double Science(IEnumerable<ScienceData> all, double keep)
+        public static double Science(IEnumerable<ScienceData> all, Func<ScienceData, double> keep)
         {
             double sum = 0;
             foreach (var g in all.GroupBy(d => d.subjectID))
             {
                 var s = Subject(g.Key); if (s == null) continue;
-                sum += Math.Min(g.Sum(d => Math.Max(0, Science(d, keep))), Math.Max(0, s.scienceCap - s.science) * Gain);
+                sum += Math.Min(g.Sum(d => Math.Max(0, Science(d, keep(d)))), Math.Max(0, s.scienceCap - s.science) * Gain);
             }
             return sum;
         }

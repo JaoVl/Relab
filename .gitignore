@@ -3,3 +3,4 @@ test/out.txt
 test/*.dll
 test/*.ps1
 test/*.sh
+__pycache__/
