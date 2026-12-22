@@ -22,7 +22,7 @@ Pick a goal. Relab warps time, sends the science when the lab is full and goes o
 | **Until data runs out** | Processes all the data |
 
 - The lab needs a scientist. Sending science needs an antenna, signal and power.
-- Warp stops before a maneuver, an orbit change or an alarm.
+- Warp stops before a maneuver, an encounter or an alarm.
 - To add data, mark experiments stored on the ship and press **Turn into data**.
 
 <div align="center">
