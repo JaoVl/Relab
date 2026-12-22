@@ -59,7 +59,13 @@ namespace Relab
         }
         bool Sending { get { return list == 2 || ship == null; } }
         // Clique numa nave do mapa: escolhe quem envia, ou para quem vai
-        void Pick(Vessel v) { if (Busy) return; if (Sending) From(v); else Aim(v); }
+        void Pick(Vessel v) { if (Busy) return; Choice(v, Sending); }
+        // Clicar de novo na nave já escolhida tira a escolha, e a lista continua aberta
+        void Choice(Vessel v, bool from)
+        {
+            if (v.id != (from ? source : target)) { if (from) From(v); else Aim(v); return; }
+            if (from) { source = Guid.Empty; Open(2); } else { target = Guid.Empty; on = null; Open(1); }
+        }
         public void Aim(Vessel v) { if (target != v.id) on = null; target = v.id; Choose(false); }
         public void Send() { Ask(Picked); }
         // Só um experimento, sem mexer no que está marcado
@@ -132,7 +138,7 @@ namespace Relab
                 foreach (var p in list)
                 {
                     var v = p.v; bool can = p.holds;
-                    p.row = places.Add(Icons.Ship(v.vesselType != VesselType.Probe && v.vesselType != VesselType.Relay), Icons.Planet(v.mainBody.name), v.GetDisplayName(), v.mainBody.displayName.LocalizeRemoveGender() + " - " + Vessel.GetSituationString(v), () => { if (!can) return; if (from) From(v); else Aim(v); });
+                    p.row = places.Add(Icons.Ship(v.vesselType != VesselType.Probe && v.vesselType != VesselType.Relay), Icons.Planet(v.mainBody.name), v.GetDisplayName(), v.mainBody.displayName.LocalizeRemoveGender() + " - " + Vessel.GetSituationString(v), () => { if (can && !Busy) Choice(v, from); });
                 }
                 places.Fit(list.Count, true); places.empty.text = list.Count == 0 ? Text.L("rlNoPlaces") : "";
             }
