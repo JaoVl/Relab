@@ -17,6 +17,8 @@ namespace Relab
         // Os outros caminhos, quando a pessoa ligou mais de um satélite
         public readonly List<Route> also = new List<Route>();
         public double Flow { get { double f = flow; foreach (var r in also) f += Math.Min(r.flow, 1e9); return f; } }
+        // Parte dos dados que chega inteira do outro lado: é o sinal, em porcentagem redonda como na tela. Com mais de um caminho, cada um conta pelo que carrega.
+        public double Keep { get { double f = 0, s = 0; foreach (var r in All) { double x = Math.Min(r.flow, 1e9); f += x; s += x * r.signal; } return Math.Max(1, Math.Min(100, Math.Round(100 * s / f))) / 100; } }
         public IEnumerable<Route> All { get { yield return this; foreach (var r in also) yield return r; } }
     }
 

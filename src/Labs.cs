@@ -67,10 +67,10 @@ namespace Relab
                 var f = m.GetType().GetField("transmissionAutomationEnabled");
                 send = f != null && (bool)f.GetValue(m) && HousekeeperOn() && Linked(p.vessel);
             }
-            double last = LastUpdate == null ? 0 : (double)LastUpdate.GetValue(c);
+            var own = p.FindModuleImplementing<ModuleRelab>(); double last = LastUpdate == null ? 0 : (double)LastUpdate.GetValue(c);
             return new LabInfo
             {
-                vessel = p.vessel, subjects = new List<string>(lab.ExperimentData), partTitle = p.partInfo.title, partId = p.flightID, conv = c,
+                vessel = p.vessel, subjects = new List<string>(lab.ExperimentData), worth = ModuleRelab.Worths(own == null ? "" : own.worth), partTitle = p.partInfo.title, partId = p.flightID, conv = c,
                 data = lab.dataStored, stored = lab.storedScience, cap = c.scienceCap, sciMult = c.scienceMultiplier,
                 scientists = sci, k = LabMath.K(c.dataProcessingMultiplier, sci, c.researchTime),
                 running = c.IsActivated, autoSend = send, canSend = Linked(p.vessel) && ScienceUtil.GetBestTransmitter(p.vessel) != null, lastUpdate = last > 0 ? last : Planetarium.GetUniversalTime()
@@ -84,13 +84,13 @@ namespace Relab
             var conS = p.FindModule("ModuleScienceConverter");
             if (c == null || labS == null || conS == null) return null;
             double sci = Scientists(p.protoModuleCrew, c.scientistBonus);
-            var hk = p.FindModule(Housekeeper);
+            var own = p.FindModule("ModuleRelab"); var hk = p.FindModule(Housekeeper);
             bool send = hk != null && !string.Equals(hk.moduleValues.GetValue("transmissionAutomationEnabled"), "False", StringComparison.OrdinalIgnoreCase)
                         && HousekeeperOn() && Linked(v);
             double now = Planetarium.GetUniversalTime(), last = Num(conS.moduleValues, "lastUpdateTime", now);
             return new LabInfo
             {
-                vessel = v, proto = p, subjects = Subjects(labS.moduleValues), partTitle = p.partInfo.title, partId = p.flightID,
+                vessel = v, proto = p, subjects = Subjects(labS.moduleValues), worth = ModuleRelab.Worths(own == null ? "" : own.moduleValues.GetValue("worth")), partTitle = p.partInfo.title, partId = p.flightID,
                 data = Num(labS.moduleValues, "dataStored", 0), stored = Num(labS.moduleValues, "storedScience", 0),
                 cap = c.scienceCap, sciMult = c.scienceMultiplier, scientists = sci,
                 k = LabMath.K(c.dataProcessingMultiplier, sci, c.researchTime),

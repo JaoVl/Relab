@@ -73,7 +73,7 @@ namespace Relab
             r.title = Ui.Lcd(Ui.Txt(r.rt, 2, 24, 336, 34, 26, White, name, TextAlignmentOptions.Left)); r.title.enableAutoSizing = true; r.title.fontSizeMin = 17; r.title.fontSizeMax = 26;
             r.place = Ui.Txt(r.rt, 2, -3, 336, 28, 19, White, place, TextAlignmentOptions.Left);
             r.state = Ui.Txt(r.rt, 2, -27, 336, 28, 18, White, "", TextAlignmentOptions.Left);
-            return r;
+            r.state.enableAutoSizing = true; r.state.fontSizeMin = 13; r.state.fontSizeMax = 18; r.state.enableWordWrapping = false; return r;
         }
         public void Menu(Row r, UnityEngine.Events.UnityAction send, UnityEngine.Events.UnityAction mark, UnityEngine.Events.UnityAction discard)
         {

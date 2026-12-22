@@ -16,12 +16,12 @@ namespace Relab
             var items = lab == null || !lab.vessel.loaded ? new List<CargoItem>() : CargoItem.On(lab.vessel);
             string k = lab == null ? "" : lab.part.flightID + string.Join("|", items.Select(x => x.key).ToArray()) + "/" + lab.ExperimentData.Count; if (k == key) return key;
             key = k; all.Clear(); var seen = new HashSet<string>(); if (lab != null) foreach (var s in lab.ExperimentData) seen.Add(s);
-            foreach (var x in items) { var e = new Entry { item = x, worth = Worth(x.data), studied = !seen.Add(x.data.subjectID) }; e.on = !e.studied && marked.Contains(x.key); all.Add(e); }
+            foreach (var x in items) { var e = new Entry { item = x, worth = Value(x.data), studied = !seen.Add(x.data.subjectID) }; e.on = !e.studied && marked.Contains(x.key); all.Add(e); }
             marked.Clear(); foreach (var e in all) if (e.on) marked.Add(e.item.key);
             return key;
         }
         // Quantos dados o jogo daria por ele: a conta é a da própria janela de experimentos do jogo, feita numa cópia
-        float Worth(ScienceData d)
+        float Value(ScienceData d)
         {
             try
             {
@@ -32,6 +32,7 @@ namespace Relab
         }
         public float Marked { get { return all.Where(e => e.on).Sum(e => e.worth); } }
         public float Room { get { return lab == null ? 0 : lab.dataStorage - lab.dataStored - Marked; } }
+        public double Yield { get { var c = lab == null ? null : lab.part.FindModuleImplementing<ModuleScienceConverter>(); return c == null ? 0 : c.scienceMultiplier; } } // ciência que cada dado vira
         public bool Staffed { get { return lab != null && lab.IsOperational(); } }
         public bool Can(Entry e) { return e.on || (!e.studied && e.worth > 0 && e.worth <= Room); }
         public void Toggle(string k)
@@ -47,6 +48,7 @@ namespace Relab
             {
                 e.item.data.labValue = e.worth; if (!lab.IsStorable(e.item.data)) continue;
                 lab.StartCoroutine(lab.ProcessData(e.item.data, null)); if (!lab.ExperimentData.Contains(e.item.data.subjectID)) continue;
+                var own = lab.part.FindModuleImplementing<ModuleRelab>(); if (own != null) own.Note(e.item.data.subjectID, e.worth, lab.ExperimentData);
                 e.item.Remove(); marked.Remove(e.item.key); Text.Log("virou dado: " + e.item.data.subjectID + " +" + e.worth);
             }
             key = null;

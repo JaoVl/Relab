@@ -15,7 +15,7 @@ namespace Relab
         class Place { public Vessel v; public Route route; public Row row; public bool holds; public int amount; }
 
         readonly RelabAddon addon; readonly ListPanel cargo, places; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice;
-        readonly Button pick, origin, send, stop; readonly TextMeshProUGUI pickText, originText, sendText; readonly Radio radio;
+        readonly Button pick, origin, send, stop; readonly TextMeshProUGUI pickText, originText, sendText; readonly Radio radio; readonly Confirm confirm;
         readonly Dictionary<string, Row> rows = new Dictionary<string, Row>(); readonly HashSet<string> marked = new HashSet<string>(); // sem nada marcado, envia todos
         bool fresh; // linhas recém-criadas: pintar já, no mesmo quadro
         List<CargoItem> items = new List<CargoItem>(); List<Place> spots = new List<Place>(); string itemsKey, spotsKey; int list; bool choosing { get { return list > 0; } } // 0 = experimentos, 1 = destinos, 2 = naves que podem enviar
@@ -38,7 +38,7 @@ namespace Relab
             foreach (var t in new[] { pickText, originText }) { t.enableWordWrapping = false; t.enableAutoSizing = true; t.fontSizeMin = 17; t.fontSizeMax = 28; }
             send = Ui.Btn(Root, X + W / 2 - 249, -146, 498, 80, Ui.Track, Send); sendText = Ui.Lcd(Ui.Txt(send.transform, 0, 0, 480, 70, 28, Ui.Lime, ""));
             stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopRelay()); Ui.Lcd(Ui.Txt(stop.transform, 0, 0, 600, 44, 32, Ui.Orange, Text.L("rlStop")));
-            radio = new Radio(Root);
+            radio = new Radio(Root); confirm = new Confirm(win, Go);
             var low = Ui.Node("energia", Root, X + 366, -476, 10, 10); low.localScale = Vector3.one * 0.8f; energy = new EnergyBar(low, 0, 0, 580); notice = new Notice(Root, X, -40); if (!Busy) heard = addon.Relay; Open(HighLogic.LoadedSceneIsFlight || Origin() != null ? 0 : 2);
         }
         bool Busy { get { return addon.Relay != null && addon.Relay.Running; } }
@@ -61,9 +61,14 @@ namespace Relab
         // Clique numa nave do mapa: escolhe quem envia, ou para quem vai
         void Pick(Vessel v) { if (Busy) return; if (Sending) From(v); else Aim(v); }
         public void Aim(Vessel v) { if (target != v.id) on = null; target = v.id; Choose(false); }
-        public void Send() { Dispatch(Picked); }
+        public void Send() { Ask(Picked); }
         // Só um experimento, sem mexer no que está marcado
-        public void Only(string id) { Dispatch(items.Where(i => !i.sent && i.key == id).Take(1).ToList()); }
+        public void Only(string id) { Ask(items.Where(i => !i.sent && i.key == id).Take(1).ToList()); }
+        // Mostra quanto vale guardado e quanto vale enviado; só envia depois do sim
+        void Ask(List<CargoItem> what) { if (Ready && what.Count > 0) confirm.Ask(what); }
+        public void Go() { if (confirm.Open) Dispatch(confirm.Take()); }
+        public void Dismiss() { confirm.Close(); }
+        bool Ready { get { return !Busy && dest != null && route != null && antenna != null; } }
         void Mark(string id) { if (!Busy && items.Any(i => !i.sent && i.key == id) && !marked.Remove(id)) marked.Add(id); }
         // Apaga o experimento da nave, carregada ou distante. Quem pede a confirmação é o botão.
         void Discard(string id)
@@ -73,7 +78,7 @@ namespace Relab
         }
         void Dispatch(List<CargoItem> what)
         {
-            if (Busy || dest == null || route == null || antenna == null || what.Count == 0) return;
+            if (!Ready || what.Count == 0) return;
             Choose(false); addon.BeginRelay(new RelayJob(ship, dest, what, on)); Read();
         }
 
@@ -155,32 +160,38 @@ namespace Relab
             pick.gameObject.SetActive(!busy); origin.gameObject.SetActive(!busy && !HighLogic.LoadedSceneIsFlight); send.gameObject.SetActive(!busy); stop.gameObject.SetActive(busy);
             pick.interactable = ship != null; send.interactable = dest != null && route != null && antenna != null && picked.Count > 0;
 
-            float d = mine ? job.Progress : 0; double strong = route == null ? 0 : route.signal, now = busy ? job.Speed : rate, todo = busy ? job.Total - job.Sent : size, packet = antenna == null ? 1 : Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize);
+            float d = mine ? job.Progress : 0; double strong = route == null ? 0 : route.Keep, now = busy ? job.Speed : rate, todo = busy ? job.Total - job.Sent : size, packet = antenna == null ? 1 : Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize);
             radio.Numbers((d * 100).ToString("N0") + "%", (strong * 100).ToString("N0") + "%", hops,
                 now > 0 ? now.ToString("N1") + " Mits/s" : "-", now > 0 && todo > 0 ? Text.Time(todo / now) : "-", antenna == null ? "-" : (todo * antenna.DataResourceCost).ToString("N0"), antenna == null ? "-" : Math.Ceiling(todo / packet).ToString("N0"));
             radio.Draw(dest != null ? dest.mainBody : ship != null ? ship.mainBody : null, busy && now > 0, now <= 0 ? 0 : busy ? 0.8f + Mathf.Min(1, (float)now / 20) : 0.25f);
-            energy.Update(ship);
+            energy.Update(ship); confirm.Update(dest, route, route == null || route.Jumps <= 1 ? hops : phase.text, Ready);
         }
         void PaintRows()
         {
-            var job = addon.Relay; bool busy = Busy, ready = !busy && dest != null && route != null && antenna != null;
+            var job = addon.Relay; bool busy = Busy, ready = Ready;
             for (int n = 0; n < items.Count; n++) PaintCargo(items[n], n, busy ? job : null, ready);
             for (int n = 0; n < spots.Count; n++)
             {
                 var p = spots[n]; bool sel = p.v.id == (Sending ? source : target); places.Place(p.row, n);
                 if (Sending) { places.Paint(p.row, sel ? Ui.Lime : p.holds ? ListPanel.White : ListPanel.Gray, sel, !p.holds, p.holds ? Text.L("rlHas", p.amount.ToString()) : Text.L("rlEmpty"), -1); continue; }
                 places.Paint(p.row, sel ? Ui.Lime : p.route == null || !p.holds ? ListPanel.Gray : ListPanel.White, sel, p.route == null || !p.holds,
-                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.signal * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
+                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.Keep * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
             }
+        }
+        // Mits e ciência guardados; com sinal abaixo de 100%, também a ciência que sobra se enviar
+        static string Worths(CargoItem i, double keep)
+        {
+            if (i.sent) return (i.data.dataAmount * i.kept).ToString("N1") + " Mits" + (Worth.Counts ? "  -  " + Worth.Sci(Worth.Science(i.data, i.kept)) : "");
+            return i.data.dataAmount.ToString("N1") + " Mits" + (!Worth.Counts ? "" : "  -  " + (keep >= 1 ? "" : Worth.Num(i.Science) + " > ") + Worth.Sci(keep >= 1 ? i.Science : Worth.Science(i.data, keep))) + (keep < 1 ? "  (" + (keep * 100).ToString("N0") + "%)" : "");
         }
         void PaintCargo(CargoItem i, int n, RelayJob job, bool ready)
         {
             Row r; if (!rows.TryGetValue(Id(i), out r)) return;
             var going = job == null ? null : job.Items.FirstOrDefault(o => o.Same(i)); float p = going == null || i.sent ? -1 : job.ProgressOf(going);
-            bool on = job == null || going != null, mark = job == null && !i.sent && marked.Contains(i.key); string mits = i.data.dataAmount.ToString("N1") + " Mits";
+            bool on = job == null || going != null, mark = job == null && !i.sent && marked.Contains(i.key); double keep = i.sent ? i.kept : job == null && route != null ? route.Keep : 1; string mits = Worths(i, keep);
             cargo.Place(r, n);
             cargo.Paint(r, i.sent || !on ? ListPanel.Gray : p >= 0 ? Ui.Orange : mark ? Ui.Blue : ListPanel.White, mark, i.sent || !on,
-                i.sent ? Text.L("rlSentRow", mits) : p >= 0 ? Text.L("rlRow", (p * 100).ToString("N0")) : mits + (job != null ? on ? "  -  " + Text.L("expWait") : "" : mark ? "  -  " + Text.L("rlOn") : ""), p);
+                i.sent ? Text.L("rlSentRow", mits) : p >= 0 ? Text.L("rlRow", (p * 100).ToString("N0")) : mits + (job != null && on ? "  -  " + Text.L("expWait") : ""), p);
             cargo.Options(r, job == null && !i.sent, ready, mark);
         }
     }

@@ -49,6 +49,7 @@ Send experiments from one ship to another through your satellites.
 
 - More satellites add up to three paths, limited by the sender's antenna.
 - The slowest leg sets the speed.
+- The signal decides how much arrives: at 85%, the destination gets 85% of the data and science. You see both values before sending.
 - Sending only runs at 1x. It stops after 3 seconds without power, signal or antenna.
 - An experiment leaves the sender only after it has fully arrived.
 

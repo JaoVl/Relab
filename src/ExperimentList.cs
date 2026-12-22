@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
@@ -11,9 +12,9 @@ namespace Relab
     class ExperimentList
     {
         readonly ListPanel panel; readonly Dictionary<string, Row> rows = new Dictionary<string, Row>();
-        List<Experiment> all = new List<Experiment>(); string key, selected; readonly Intake intake = new Intake(); readonly Button process; readonly TextMeshProUGUI processText;
+        List<Experiment> all = new List<Experiment>(); string key, selected; double yield; readonly Intake intake = new Intake(); readonly Button process; readonly TextMeshProUGUI processText;
 
-        public ExperimentList(Transform parent, float x, float y, float h, System.Action changed)
+        public ExperimentList(Transform parent, float x, float y, float h, Action changed)
         {
             panel = new ListPanel(parent, x, y, h); panel.title.text = Text.L("expTitle");
             process = Ui.Btn(parent, x, y - h / 2 + 50, 520, 72, Ui.Track, () => { intake.Process(); changed(); }); processText = Ui.Lcd(Ui.Txt(process.transform, 0, 0, 500, 44, 28, Ui.Blue, ""));
@@ -21,7 +22,7 @@ namespace Relab
 
         public void SetLab(LabInfo i)
         {
-            string k = i == null ? "" : i.partId + ":" + string.Join("|", i.subjects.ToArray());
+            yield = i == null ? 0 : i.sciMult; string k = i == null ? "" : i.partId + ":" + string.Join("|", i.subjects.ToArray());
             k += "/" + intake.Read(i);
             if (k == key) return;
             panel.empty.text = i == null ? Text.L("none") : i.subjects.Count == 0 && intake.all.Count == 0 ? Text.L("expNone") : "";
@@ -38,7 +39,7 @@ namespace Relab
             for (int n = 0; n < first; n++)
             {
                 var e = intake.all[n]; var r = rows["nave " + e.item.key]; bool can = intake.Can(e); panel.Place(r, n);
-                panel.Paint(r, e.on ? Ui.Blue : can ? ListPanel.White : ListPanel.Gray, e.on, !can, e.studied ? Text.L("inStudied") : Text.L("inWorth", e.worth.ToString("N0")) + (e.on ? "  -  " + Text.L("rlOn") : can ? "" : "  -  " + Text.L("inFull")), -1);
+                panel.Paint(r, e.on ? Ui.Blue : can ? ListPanel.White : ListPanel.Gray, e.on, !can, e.studied ? Text.L("inStudied") : Makes(e.worth, true) + (e.on || can ? "" : "  -  " + Text.L("inFull")), -1);
             }
             process.interactable = on > 0 && staffed && !busy; processText.color = process.interactable ? Ui.Blue : Ui.Dim;
             processText.text = !staffed ? Text.L("noScientist") : on == 0 ? Text.L("inProcess") : Text.L("inProcess") + "  +" + intake.Marked.ToString("N0");
@@ -48,11 +49,13 @@ namespace Relab
                 var e = order[n]; var r = rows[e.id]; bool sel = e.id == selected, done = e.stage == Stage.Done, active = e.stage == Stage.Active;
                 panel.Place(r, first + n);
                 panel.Paint(r, active ? Ui.Lime : !done ? ListPanel.White : sel ? Ui.Bright : ListPanel.Gray, sel, done && !sel,
-                    active ? Text.L("expActive", (e.progress * 100).ToString("N0")) : Text.L(done ? "expDone" : "expWait"), active ? e.progress : -1);
+                    active ? (e.progress * 100).ToString("N0") + "%  -  " + Makes(e.left, e.sure) : done ? Text.L("expDone") + (Worth.Counts ? "  -  " + (e.sure ? "" : "~") + Worth.Sci(Math.Round(e.weight * yield)) : "") : Makes(e.left, e.sure) + "  -  " + Text.L("expWait"), active ? e.progress : -1);
             }
             int over = order.Count(x => x.stage == Stage.Done);
             panel.count.text = order.Count == 0 ? "" : Text.L("expCount", (order.Count - over).ToString(), over.ToString());
         }
+        // Dados que ele tem e a ciência que o laboratório ainda tira deles; "~" = estimativa, porque o jogo não guarda por experimento
+        string Makes(double data, bool sure) { return (sure ? "" : "~") + Worth.Data(Math.Round(data)) + (Worth.Counts ? "  -  " + Worth.Sci(Math.Round(data * yield)) : ""); }
         // Clicar acende o item sem mudar a posição dele
         public void Select(string id) { selected = selected == id ? null : id; }
     }

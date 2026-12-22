@@ -7,7 +7,8 @@ namespace Relab
     // Um experimento guardado na nave
     class CargoItem
     {
-        public string key; public IScienceDataContainer box; public ScienceData data; public Experiment info; public bool sent;
+        public string key; public IScienceDataContainer box; public ScienceData data; public Experiment info; public bool sent; public double kept = 1; // "kept" = parte que chegou ao destino
+        double science = double.NaN; public double Science { get { if (double.IsNaN(science)) science = Worth.Science(data); return science; } } // a lista é refeita a cada segundo, e o valor junto
         ProtoPartSnapshot part; ProtoPartModuleSnapshot store; ConfigNode node; // só em nave distante
         public bool Exists { get { if (node != null) return store.moduleValues.GetNodes(node.name).Contains(node); var m = box as PartModule; return m != null && m.vessel != null && box.GetData().Contains(data); } }
         public bool Same(CargoItem o) { return o == this || (node != null ? node == o.node : data == o.data); }

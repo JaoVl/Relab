@@ -65,7 +65,7 @@ public class RelabTest : MonoBehaviour
         Point(menu, "only", true); yield return W(0.3f); Shot("h1b_enviar"); yield return W(0.4f); T("OPCOES nome=" + Tip(menu)); Point(menu, "only", false);
         mark.onClick.Invoke(); yield return W(0.4f); Shot("h2_marcado"); yield return W(0.4f); Point(menu, "mark", true); yield return W(0.2f); T("OPCOES marcados=" + Rows(rp, "Marked") + " envia=" + Rows(rp, "Picked") + " botao=" + Word(rp) + " opcao=" + Tip(menu)); Point(menu, "mark", false);
         mark.onClick.Invoke(); yield return W(0.3f); M(menu, "OnPointerExit", new object[] { null }); yield return W(0.3f); T("OPCOES fora: some=" + !only.gameObject.activeInHierarchy + " marcados=" + Rows(rp, "Marked"));
-        M(menu, "OnPointerEnter", new object[] { null }); yield return W(0.3f); only.onClick.Invoke(); var j = RelabAddon.Instance.Relay; yield return W(1); Shot("h3_so_este"); T("OPCOES so este: itens=" + (j == null ? -1 : ((System.Collections.ICollection)F(j, "Items")).Count) + " certo=" + (j != null && ((System.Collections.IEnumerable)F(j, "Items")).Cast<object>().All(x => (string)F(x, "key") == id)) + " opcoes durante=" + only.gameObject.activeInHierarchy);
+        M(menu, "OnPointerEnter", new object[] { null }); yield return W(0.3f); only.onClick.Invoke(); yield return W(0.5f); M(F(Scr(), "relay"), "Go"); var j = RelabAddon.Instance.Relay; yield return W(1); Shot("h3_so_este"); T("OPCOES so este: itens=" + (j == null ? -1 : ((System.Collections.ICollection)F(j, "Items")).Count) + " certo=" + (j != null && ((System.Collections.IEnumerable)F(j, "Items")).Cast<object>().All(x => (string)F(x, "key") == id)) + " opcoes durante=" + only.gameObject.activeInHierarchy);
         for (float w = 0; w < 40 && j != null && j.Running; w += Time.unscaledDeltaTime) yield return null; yield return W(0.6f); Shot("h4_depois"); T("OPCOES resultado " + (j == null ? "nada" : j.Result) + " sobram=" + Rows(rp, "Picked"));
         // descartar pede dois cliques
         var ship = (Vessel)F(rp, "ship"); string gone = Free(rp, 0); menu = F(rows[gone], "menu"); drop = (UnityEngine.UI.Button)F(menu, "drop"); int n0 = Count(ship), left = Rows(rp, "Picked");
@@ -208,7 +208,7 @@ public class RelabTest : MonoBehaviour
             var rp = F(Scr(), "relay"); { var ck = ClickKsc(rp); while (ck.MoveNext()) yield return ck.Current; } M(rp, "Open", 2); yield return W(1); Shot("s0_quem"); yield return W(0.4f); M(rp, "From", a); yield return W(0.5f); M(rp, "Aim", b); yield return W(2.5f); Shot("s1_previa"); yield return W(0.4f);
             int a0 = Count(a), b1 = Count(b); System.Func<Vessel, double> ec = v => v.protoVessel.protoPartSnapshots.SelectMany(p => p.resources).Where(r => r.resourceName == "ElectricCharge").Sum(r => r.amount); double c0 = ec(a);
             { var op = Hover(rp); while (op.MoveNext()) yield return op.Current; }
-            M(rp, "Send"); var sj = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("s2_envio"); yield return W(0.6f); Shot("s2b_envio"); for (float w = 0; w < 40 && sj != null && sj.Running; w += Time.unscaledDeltaTime) yield return null; yield return W(0.5f); Shot("s3_fim"); yield return W(0.4f);
+            M(rp, "Send"); yield return W(0.6f); Shot("s1b_confirma"); yield return W(0.4f); M(rp, "Go"); var sj = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("s2_envio"); yield return W(0.6f); Shot("s2b_envio"); for (float w = 0; w < 40 && sj != null && sj.Running; w += Time.unscaledDeltaTime) yield return null; yield return W(0.5f); Shot("s3_fim"); yield return W(0.4f);
             GamePersistence.SaveGame("persistent", "RelabTeste", SaveMode.OVERWRITE); var kept = HighLogic.CurrentGame.flightState.protoVessels.First(x => x.vesselName == "Estacao Longe").protoPartSnapshots;
             T("CENTRO carregadas=" + a.loaded + "/" + b.loaded + " " + (sj == null ? "nao enviou" : sj.Result + " " + sj.Phase + " feitos=" + sj.Done) + " aqui " + a0 + "->" + Count(a) + " la " + b1 + "->" + Count(b) + " EC " + c0.ToString("F0") + "->" + ec(a).ToString("F0") + " salvo=" + kept.SelectMany(p => p.resources).Where(r => r.resourceName == "ElectricCharge").Sum(r => r.amount).ToString("F0") + "/" + kept.SelectMany(p => p.modules).Sum(m => m.moduleValues.GetNodes("ScienceData").Length));
         }
@@ -227,7 +227,7 @@ public class RelabTest : MonoBehaviour
             foreach (var id in new[] { "mysteryGoo@KerbinSrfLandedLaunchPad", "crewReport@KerbinSrfLandedLaunchPad", "temperatureScan@KerbinSrfLandedLaunchPad" }) pod.AddData(new ScienceData(10, 1, 0, id, "teste", false, 0));
             RelabAddon.Instance.Open(); Call("Tab", 1); yield return W(1.5f); var pp = F(Scr(), "relay"); var to = V("Lab Baixo 71 km"); M(pp, "Aim", to); yield return W(2.5f); Shot("k1_previa"); yield return W(0.4f);
             var kr = F(pp, "route"); T("KSC rota " + (kr == null ? "nenhuma" : string.Join(" > ", ((System.Collections.IEnumerable)F(kr, "stops")).Cast<object>().Select(x => (string)x.GetType().GetProperty("Name").GetValue(x, null)).ToArray())));
-            M(pp, "Send"); var kj = RelabAddon.Instance.Relay; yield return W(1.6f); Shot("k2_envio"); yield return W(0.5f); Shot("k3_envio"); yield return W(0.5f); Shot("k4_envio"); for (float w = 0; w < 40 && kj != null && kj.Running; w += Time.unscaledDeltaTime) yield return null;
+            M(pp, "Send"); M(pp, "Go"); var kj = RelabAddon.Instance.Relay; yield return W(1.6f); Shot("k2_envio"); yield return W(0.5f); Shot("k3_envio"); yield return W(0.5f); Shot("k4_envio"); for (float w = 0; w < 40 && kj != null && kj.Running; w += Time.unscaledDeltaTime) yield return null;
             T("KSC " + (kj == null ? "nao enviou" : kj.Result + " feitos=" + kj.Done) + " aqui=" + pod.GetScienceCount() + " la=" + Count(to)); RelabAddon.Instance.StopOrClose();
         }
         }
@@ -258,7 +258,7 @@ public class RelabTest : MonoBehaviour
         T("REDE " + CommNet.CommNetScenario.CommNetEnabled);
         foreach (var sp in ship.FindPartModulesImplementing<ModuleDeployableSolarPanel>()) { sp.isEnabled = false; sp.enabled = false; }
         double b0 = Energy()[0]; yield return W(2); T("GASTO sem enviar em 2s: " + (b0 - Energy()[0]).ToString("F1"));
-        int here = box.GetScienceCount(), there = Count(far); double e0 = Energy()[0]; M(pg, "Send"); var jb = RelabAddon.Instance.Relay; float t0 = Time.realtimeSinceStartup;
+        int here = box.GetScienceCount(), there = Count(far); double e0 = Energy()[0]; M(pg, "Send"); M(pg, "Go"); var jb = RelabAddon.Instance.Relay; float t0 = Time.realtimeSinceStartup;
         for (int n = 0; n < 4; n++) { yield return W(1.1f); Shot("4_envio" + n); T("ENVIO " + jb.Phase + " " + jb.Progress.ToString("F2") + " vel=" + jb.Speed.ToString("F2") + " EC=" + Energy()[0].ToString("F0")); }
         foreach (var sp in ship.FindPartModulesImplementing<ModuleDeployableSolarPanel>()) { sp.isEnabled = true; sp.enabled = true; }
         for (float w = 0; w < 45 && jb.Running; w += Time.unscaledDeltaTime) yield return null;
@@ -266,7 +266,7 @@ public class RelabTest : MonoBehaviour
         T("SONS " + typeof(RelabAddon).Assembly.GetType("Relab.Sound").GetField("Played").GetValue(null));
         T("RELAY " + jb.Result + " feitos=" + jb.Done + " aqui " + here + "->" + box.GetScienceCount() + " la " + there + "->" + Count(far) + " s=" + (Time.realtimeSinceStartup - t0).ToString("F1") + " EC " + e0.ToString("F0") + "->" + Energy()[0].ToString("F0"));
         {
-            box.AddData(new ScienceData(150, 1, 0, "surfaceSample@MunSrfLandedMidlands", "teste", false, 0)); yield return W(1.2f); M(pg, "Send"); jb = RelabAddon.Instance.Relay; yield return W(0.5f); var mp = F(pg, "map"); var snd = typeof(RelabAddon).Assembly.GetType("Relab.Sound").GetField("Played"); var bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            box.AddData(new ScienceData(150, 1, 0, "surfaceSample@MunSrfLandedMidlands", "teste", false, 0)); yield return W(1.2f); M(pg, "Send"); M(pg, "Go"); jb = RelabAddon.Instance.Relay; yield return W(0.5f); var mp = F(pg, "map"); var snd = typeof(RelabAddon).Assembly.GetType("Relab.Sound").GetField("Played"); var bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
             var fy = mp.GetType().GetField("yaw", bf); var fp = mp.GetType().GetField("pitch", bf); var fd = mp.GetType().GetField("dist", bf); mp.GetType().GetField("touched", bf).SetValue(mp, true); mp.GetType().GetField("gliding", bf).SetValue(mp, false); float d0c = (float)fd.GetValue(mp), worst = 0, back = 0, was = 0; int p0 = (int)snd.GetValue(null), fr0 = 0; float[] fl = (float[])mp.GetType().GetField("flows", bf).GetValue(mp);
             for (float w = 0; w < 9; w += Time.unscaledDeltaTime)
             {
@@ -277,11 +277,11 @@ public class RelabTest : MonoBehaviour
             for (float w = 0; w < 25 && jb.Running; w += Time.unscaledDeltaTime) yield return null; T("CAMERA envio " + jb.Result);
         }
         // parar no meio nao perde; warp pausa; sem bateria espera
-        box.AddData(new ScienceData(60, 1, 0, "surfaceSample@MunSrfLandedPoles", "teste", false, 0)); M(pg, "Aim", V("Estacao Longe")); yield return W(2.5f); Shot("6_mun"); yield return W(0.4f); M(pg, "Send"); jb = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("7_mun_envio"); yield return W(0.3f);
+        box.AddData(new ScienceData(60, 1, 0, "surfaceSample@MunSrfLandedPoles", "teste", false, 0)); M(pg, "Aim", V("Estacao Longe")); yield return W(2.5f); Shot("6_mun"); yield return W(0.4f); M(pg, "Send"); M(pg, "Go"); jb = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("7_mun_envio"); yield return W(0.3f);
         TimeWarp.SetRate(2, true); yield return W(0.6f); double q = jb.Sent; yield return W(0.6f); T("WARP " + jb.Phase + " parado=" + (jb.Sent == q)); TimeWarp.SetRate(0, true); yield return W(0.5f);
         ship.rootPart.RequestResource(PartResourceLibrary.ElectricityHashcode, 1e6); foreach (var pt in ship.parts) foreach (var rs in pt.Resources) if (rs.resourceName == "ElectricCharge") { rs.amount = 0; rs.flowState = false; } yield return W(4); T("BATERIA " + jb.Result + " | " + jb.Phase + " aqui=" + box.GetScienceCount()); Shot("7b_aviso"); yield return W(0.4f);
         foreach (var pt in ship.parts) foreach (var rs in pt.Resources) if (rs.resourceName == "ElectricCharge") { rs.flowState = true; rs.amount = rs.maxAmount; } yield return W(0.4f);
-        yield return W(1); for (float w = 0; w < 12 && F(pg, "route") == null; w += Time.unscaledDeltaTime) yield return null; M(pg, "Send"); jb = RelabAddon.Instance.Relay; yield return W(1); RelabAddon.Instance.StopRelay(); T("PARAR " + jb.Result + " prog=" + jb.Progress.ToString("F2") + " aqui=" + box.GetScienceCount() + " mun=" + Count(V("Estacao Longe")));
+        yield return W(1); for (float w = 0; w < 12 && F(pg, "route") == null; w += Time.unscaledDeltaTime) yield return null; M(pg, "Send"); M(pg, "Go"); jb = RelabAddon.Instance.Relay; yield return W(1); RelabAddon.Instance.StopRelay(); T("PARAR " + jb.Result + " prog=" + jb.Progress.ToString("F2") + " aqui=" + box.GetScienceCount() + " mun=" + Count(V("Estacao Longe")));
         // ---- desempenho: tempo por quadro com a janela fechada, na aba Relay e na aba Lab ----
         int vs = QualitySettings.vSyncCount, fr = Application.targetFrameRate; if (!quick) {
         QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
@@ -325,7 +325,7 @@ public class RelabTest : MonoBehaviour
         RelabAddon.Instance.Open(); Call("Tab", 1); yield return W(2.5f); Shot("d0_duna"); yield return W(0.4f); pg = F(Scr(), "relay"); var home = V("Estacao Longe"); int h0 = Count(home); M(pg, "Aim", home); yield return W(2.5f); Shot("d1_previa"); yield return W(0.4f);
         rt = F(pg, "route"); T("DUNA " + (rt == null ? "sem rota" : F(rt, "signal") + " vazao=" + F(rt, "flow") + " " + string.Join(" > ", ((System.Collections.IEnumerable)F(rt, "stops")).Cast<object>().Select(x => (string)x.GetType().GetProperty("Name").GetValue(x, null)).ToArray())));
         vs = QualitySettings.vSyncCount; fr = Application.targetFrameRate; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; { float s1 = Time.realtimeSinceStartup; int f1 = Time.frameCount; yield return W(2); T("QUADRO duna " + ((Time.realtimeSinceStartup - s1) * 1000 / (Time.frameCount - f1)).ToString("F2") + " ms"); } QualitySettings.vSyncCount = vs; Application.targetFrameRate = fr;
-        M(pg, "Send"); jb = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("d2_envio"); for (float w = 0; w < 10 && jb.Done < 1; w += Time.unscaledDeltaTime) yield return null;
+        M(pg, "Send"); M(pg, "Go"); jb = RelabAddon.Instance.Relay; yield return W(1.5f); Shot("d2_envio"); for (float w = 0; w < 10 && jb.Done < 1; w += Time.unscaledDeltaTime) yield return null;
         yield return W(1); foreach (var x in FlightGlobals.Vessels.Where(x => x.vesselName.StartsWith("Forte Duna")).ToArray()) x.Die();
         foreach (var l in CommNet.CommNetNetwork.Instance.CommNet.Links.ToArray()) foreach (var nd in new[] { l.a, l.b }) if (nd.isHome) { nd.antennaRelay.power = 0; nd.antennaTransmit.power = 0; }
         for (float w = 0; w < 15 && jb.Running; w += Time.unscaledDeltaTime) yield return null;

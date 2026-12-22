@@ -21,6 +21,7 @@ namespace Relab
         public ModuleScienceConverter conv; // null quando a nave não está carregada
         public ProtoPartSnapshot proto;
         public List<string> subjects = new List<string>(); // experimentos já colocados no laboratório
+        public Dictionary<string, double> worth = new Dictionary<string, double>(); // quantos dados cada um rendeu, quando entrou pelo Relab
 
         public double Now { get { return Planetarium.GetUniversalTime(); } }
         public bool CanWork { get { return running && k > 0 && data >= LabMath.DoneData; } }

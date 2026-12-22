@@ -73,7 +73,7 @@ namespace Relab
         }
         public void Tab(int n)
         {
-            tab = n;
+            tab = n; if (n == 0) relay.Dismiss();
             for (int k = 0; k < 2; k++)
             {
                 pages[k].Root.gameObject.SetActive(k == n); tabs[k].colors = k == n ? Ui.Colors(Ui.Down, Ui.Down, Ui.Down) : Ui.Colors(Ui.Track, Ui.Over, Ui.Down);

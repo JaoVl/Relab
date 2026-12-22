@@ -11,7 +11,7 @@ namespace Relab
     {
         internal readonly Vessel From, To; internal readonly List<CargoItem> Items; internal Route Path; readonly HashSet<Guid> on; // os satélites escolhidos; nulo = o jogo escolhe
         public bool Running = true; public string Phase = "", Result = ""; public int Done, Current, Packet, Packets; public double Speed;
-        readonly double total; double before, now;
+        readonly double total; double before, now, landed; // "landed" = quanto dos dados chegou de verdade
 
         internal RelayJob(Vessel from, Vessel to, List<CargoItem> items, HashSet<Guid> on) { this.on = on == null ? null : new HashSet<Guid>(on); From = from; To = to; Items = items; foreach (var i in items) total += i.data.dataAmount; }
 
@@ -20,7 +20,7 @@ namespace Relab
         public float Progress { get { return total <= 0 ? 1 : (float)Math.Min(1, Sent / total); } }
         internal float ProgressOf(CargoItem i) { return Running && Current < Items.Count && Items[Current] == i ? (float)Math.Min(1, now / Math.Max(0.001, i.data.dataAmount)) : -1; }
 
-        // Sinal fraco deixa o envio mais lento, mas não estraga os dados; 100% é a velocidade cheia da antena
+        // Sinal fraco deixa o envio mais lento e perde parte dos dados (Route.Keep); 100% é a velocidade cheia da antena, sem perda
         internal static double Rate(IScienceDataTransmitter t, Route r) { return t == null || r == null ? 0 : Math.Min(t.DataRate * Signals.Pass(r.first), r.Flow); }
         // A antena aberta mais rápida. A escolha do jogo não serve: ela exige ligação com Kerbin, e aqui basta alcançar a outra nave.
         internal static IScienceDataTransmitter Antenna(Vessel v)
@@ -47,10 +47,10 @@ namespace Relab
         public IEnumerator Run()
         {
             if (TimeWarp.CurrentRateIndex > 0) TimeWarp.SetRate(0, true);
-            bool near = From.loaded; float look = 0, stuck = 0; IScienceDataTransmitter antenna = null; int kept = 0;
+            bool near = From.loaded; float look = 0, stuck = 0; IScienceDataTransmitter antenna = null; int stay = 0;
             for (Current = 0; Current < Items.Count; Current++)
             {
-                var item = Items[Current]; now = 0; double size = Math.Max(0.001, item.data.dataAmount);
+                var item = Items[Current]; now = 0; double size = Math.Max(0.001, item.data.dataAmount), good = 0;
                 while (now < size)
                 {
                     yield return new WaitForFixedUpdate();
@@ -62,17 +62,17 @@ namespace Relab
                     if (Path == null) { Phase = Text.L("rlNoSignal"); if (Late(ref stuck)) { Finish("sinal", Text.L("rlNoSignal")); yield break; } continue; }
                     double step = Math.Min(want * TimeWarp.fixedDeltaTime, size - now), cost = step * antenna.DataResourceCost;
                     double got = Battery.Draw(From, antenna, cost);
-                    now += step * Math.Max(0, Math.Min(1, got)); if (size - now < 1e-4) now = size;
+                    double moved = step * Math.Max(0, Math.Min(1, got)); now += moved; good += moved * Path.Keep; if (size - now < 1e-4) now = size;
                     Speed = want * got; double packet = Math.Max(0.1, ((ModuleDataTransmitter)antenna).packetSize); Packets = (int)Math.Ceiling(total / packet); Packet = Math.Min(Packets, (int)(Sent / packet) + 1);
                     Phase = got < 0.05 ? Text.L("rlNoPower") : Text.L("rlSending") + "  -  " + Text.L("rlPacket", Packet.ToString("N0"), Packets.ToString("N0"));
                     if (got >= 0.05) stuck = 0; else if (Late(ref stuck)) { Finish("energia", Text.L("rlStopPower")); yield break; }
                 }
-                before += size; now = 0;
-                if (item.Exists && Storage.Store(To, item.data, true)) { item.Remove(); item.sent = true; Done++; }
-                else kept++;
+                before += size; now = 0; var copy = ScienceData.CopyOf(item.data); double kept = Math.Round(Math.Min(1, good / size), 3); copy.dataAmount = (float)(item.data.dataAmount * kept);
+                if (item.Exists && Storage.Store(To, copy, true)) { item.Remove(); item.sent = true; item.kept = kept; landed += copy.dataAmount; Done++; }
+                else stay++;
             }
-            Text.Log("enviados " + Done + ", mantidos " + kept);
-            Finish(kept == 0 ? "ok" : "parte", kept == 0 ? Text.L("rlDone", Done.ToString(), To.GetDisplayName()) : Text.L("rlKept", Done.ToString(), kept.ToString()));
+            double went = Items.Where(i => i.sent).Sum(i => i.data.dataAmount); string share = (went <= 0 ? 100 : 100 * landed / went).ToString("N0"); Text.Log("enviados " + Done + ", mantidos " + stay + ", chegou " + share + "%");
+            Finish(stay == 0 ? "ok" : "parte", stay == 0 ? Text.L("rlDone", Done.ToString(), To.GetDisplayName()) + (share == "100" ? "" : "  -  " + share + "%") : Text.L("rlKept", Done.ToString(), stay.ToString()));
         }
     }
 }
