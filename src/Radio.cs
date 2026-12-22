@@ -30,7 +30,7 @@ namespace Relab
 
         public Radio(Transform p)
         {
-            var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; var b = card.transform; // recorta a antena e o planeta nos cantos
+            var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; Ui.Layer(card); var b = card.transform; // recorta a antena e o planeta nos cantos
             planet = Ui.Drawing(b, Globe.x, Globe.y, GlobeSize, null);
             globe = Ui.Node("globo", b, Globe.x, Globe.y, GlobeR * 2, GlobeR * 2, typeof(CanvasRenderer)).gameObject.AddComponent<SpinPlanet>(); globe.raycastTarget = false;
             waves = Lines(b); waves.rectTransform.sizeDelta = new Vector2(W, H);
@@ -68,7 +68,7 @@ namespace Relab
             if (hot > 0.01f) clock += Time.unscaledDeltaTime; Tilt(Sway(clock) * hot); float turned = clock * 20 % 360; if (planet.enabled) planet.rectTransform.localRotation = Quaternion.Euler(0, 0, -turned); else globe.Spin(turned); // o planeta gira enquanto envia: uma volta a cada 18 s
             planet.color = globe.color = dish.color = tip.color = Color.Lerp(Ui.Dim, Ui.Orange, hot); waves.Clear();
             if (globe.enabled && globe.Rim > 0) waves.Arc(Globe, GlobeR * (1 - globe.Rim / 2), 0, Mathf.PI * 2, GlobeR * globe.Rim, globe.color);
-            if (on > 0.01f) Waves(Color.Lerp(Ui.Dim, Ui.Orange, hot), on * Mathf.Lerp(0.5f, 1, hot)); waves.SetVerticesDirty();
+            if (on > 0.01f) Waves(Color.Lerp(Ui.Dim, Ui.Orange, hot), on * Mathf.Lerp(0.5f, 1, hot)); waves.Done();
         }
         void Waves(Color c, float strength)
         {

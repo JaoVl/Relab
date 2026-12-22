@@ -20,7 +20,7 @@ namespace Relab
         readonly RelabAddon addon; readonly ExperimentList list; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice; readonly TextMeshProUGUI hint;
         readonly Button[] goals = new Button[4]; readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[4];
         readonly Button prev, following, stop; readonly Scene scene; readonly Upload upload = new Upload();
-        WarpJob job; List<LabInfo> labs = new List<LabInfo>(); LabInfo lab;
+        WarpJob job; List<LabInfo> labs = new List<LabInfo>(); LabInfo lab; float soon;
         public RectTransform Root { get; private set; }
 
         public LabPage(RelabAddon a, Transform win)
@@ -50,7 +50,7 @@ namespace Relab
         }
         public void Read()
         {
-            labs = Labs.All(); var v = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
+            soon = 0; labs = Labs.All(); var v = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
             if (v != null && v.id != ship && !addon.Busy) { ship = v.id; var own = labs.FirstOrDefault(x => x.vessel == v); if (own != null) chosen = own.partId; }
             lab = labs.FirstOrDefault(x => x.partId == chosen) ?? labs.FirstOrDefault();
             if (lab != null) chosen = lab.partId;
@@ -67,17 +67,18 @@ namespace Relab
         public void Update(TextMeshProUGUI title, TextMeshProUGUI phase)
         {
             bool mine = job != null && lab != null && job.LabId == lab.partId, busy = addon.Busy;
-            notice.Set(job, job != null && job.Failed, job == null ? "" : job.Phase, job != null && job.Result == "sumiu");
+            notice.Set(job, job != null && job.Failed, job == null || !job.Failed ? "" : job.Phase, job != null && job.Result == "sumiu");
             if (busy) foreach (var g in goals) g.interactable = false;
             map.locked = busy; hint.gameObject.SetActive(map.Choosable && map.ships.Count > 1); prev.interactable = following.interactable = !busy;
-            title.text = lab == null ? Text.L("none") : lab.vessel.GetDisplayName() + (labs.Count > 1 ? "  (" + (labs.IndexOf(lab) + 1) + "/" + labs.Count + ")" : "");
-            phase.text = mine ? job.Phase : lab == null ? "" : lab.Status; phase.color = busy ? Ui.Lime : Ui.Dim;
+            bool paint = Time.unscaledTime >= soon; if (paint) soon = Time.unscaledTime + 0.1f; // números que correm mais que isso nem se leem
+            if (paint) title.text = lab == null ? Text.L("none") : Text.Name(lab.vessel) + (labs.Count > 1 ? "  (" + (labs.IndexOf(lab) + 1) + "/" + labs.Count + ")" : "");
+            if (paint) phase.text = mine ? job.Phase : lab == null ? "" : lab.Status; phase.color = busy ? Ui.Lime : Ui.Dim;
             // com a nave carregada e sem warp do Relab vale o que está no laboratório agora: a ciência pode ter saído pelo menu do jogo
             var now = lab != null && lab.conv != null && !(mine && busy) ? LabWriter.Lab(lab) : null;
             double d = now != null ? now.dataStored : mine ? job.Data : lab == null ? 0 : lab.data, sci = now != null ? now.storedScience : mine ? job.Science : lab == null ? 0 : lab.stored, cap = lab == null ? 0 : lab.cap; float p = mine ? job.Progress : 0;
             // sem warp do Relab, o tempo é o que falta para encher; o outro número é a ciência por dia agora
             bool working = lab != null && lab.running && lab.k > 0 && d >= LabMath.DoneData && sci < cap - 0.5; upload.Look(lab); float rate = TimeWarp.CurrentRate;
-            scene.Numbers(rate.ToString("N0") + "x",
+            if (paint) scene.Numbers(rate.ToString("N0") + "x",
                 mine && busy ? Text.ShortTime(job.TimeLeft) : working && lab.CanWork ? Text.ShortTime(lab.EndUT(Goal.Full) - lab.Now) : "-", working ? Text.L("perDay", (lab.k * d * lab.sciMult * KSPUtil.dateTimeFormatter.Day).ToString("N1")) : "-");
             bool live = working && rate > 1 || mine && busy && p < 0.9999f; // enquanto o Relab trabalha as bolhas não param, nem para enviar
             scene.Draw(live ? 0.22f + 0.2f * Mathf.Log10(Mathf.Max(1, rate)) : 0, upload, p, sci, d, cap, lab == null ? 0u : lab.partId);

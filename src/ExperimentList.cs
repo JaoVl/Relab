@@ -26,19 +26,23 @@ namespace Relab
             k += "/" + intake.Read(i);
             if (k == key) return;
             panel.empty.text = i == null ? Text.L("none") : i.subjects.Count == 0 && intake.all.Count == 0 ? Text.L("expNone") : "";
-            key = k; selected = null;
+            key = k; selected = null; soon = 0; shown.Clear();
             foreach (var r in rows.Values) panel.Remove(r);
             rows.Clear(); all = i == null ? new List<Experiment>() : Experiments.From(i);
             foreach (var e in all) { string id = e.id; rows[id] = panel.Add(Icons.Experiment(e.kind), e.body == "" ? null : Icons.Planet(e.body), e.title, e.place, () => Select(id)); }
             foreach (var e in intake.all) { string id = e.item.key; rows["nave " + id] = panel.Add(Icons.Experiment(e.item.info.kind), e.item.info.body == "" ? null : Icons.Planet(e.item.info.body), e.item.info.title, e.item.info.place, () => intake.Toggle(id)); }
             process.gameObject.SetActive(intake.all.Count > 0); panel.Foot(intake.all.Count > 0 ? 88 : 0); panel.Fit(rows.Count, true);
         }
+        readonly List<Row> shown = new List<Row>(); float soon; bool was; // na ordem da tela
         public void Update(double data, bool busy)
         {
+            // as linhas deslizam a cada quadro; textos e cores não precisam
+            if (Time.unscaledTime < soon && busy == was) { for (int n = 0; n < shown.Count; n++) panel.Place(shown[n], n); return; }
+            soon = Time.unscaledTime + Ui.Beat; was = busy; shown.Clear();
             int first = intake.all.Count, on = intake.all.Count(e => e.on); bool staffed = intake.Staffed;
             for (int n = 0; n < first; n++)
             {
-                var e = intake.all[n]; var r = rows["nave " + e.item.key]; bool can = intake.Can(e); panel.Place(r, n);
+                var e = intake.all[n]; var r = rows["nave " + e.item.key]; bool can = intake.Can(e); panel.Place(r, n); shown.Add(r);
                 panel.Paint(r, e.on ? Ui.Blue : can ? ListPanel.White : ListPanel.Gray, e.on, !can, e.studied ? Text.L("inStudied") : Makes(e.worth, true) + (e.on || can ? "" : "  -  " + Text.L("inFull")), -1);
             }
             process.interactable = on > 0 && staffed && !busy; processText.color = process.interactable ? Ui.Blue : Ui.Dim;
@@ -47,7 +51,7 @@ namespace Relab
             for (int n = 0; n < order.Count; n++)
             {
                 var e = order[n]; var r = rows[e.id]; bool sel = e.id == selected, done = e.stage == Stage.Done, active = e.stage == Stage.Active;
-                panel.Place(r, first + n);
+                panel.Place(r, first + n); shown.Add(r);
                 panel.Paint(r, active ? Ui.Lime : !done ? ListPanel.White : sel ? Ui.Bright : ListPanel.Gray, sel, done && !sel,
                     active ? (e.progress * 100).ToString("N0") + "%  -  " + Makes(e.left, e.sure) : done ? Text.L("expDone") + (Worth.Counts ? "  -  " + (e.sure ? "" : "~") + Worth.Sci(Math.Round(e.weight * yield)) : "") : Makes(e.left, e.sure) + "  -  " + Text.L("expWait"), active ? e.progress : -1);
             }

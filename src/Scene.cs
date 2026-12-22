@@ -12,6 +12,7 @@ namespace Relab
         const float W = Ui.RightW, H = 296;
         readonly MapLines lines; readonly RawImage flask, atom; readonly TextMeshProUGUI done, stored, speed, time, perDay;
         readonly Ease pace = new Ease(1.6f), glow = new Ease(1.2f), lit = new Ease(1.2f); float spin, size = 0.3f, speedUp, from = 1, clock, beat; int seen; object shown; Turn turn; readonly Bubbles bubbles = new Bubbles();
+        static readonly string dim = "<size=62%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + ">"; int seenPart = -1, seenData = -1, seenSci = -1, seenCap = -1; // o que está escrito
         readonly Tally tally = new Tally(); bool wait; // "wait" = o frasco começou agora e nenhuma bolha chegou ao átomo
         public double Data { get { return tally.Data; } } // os dados que restam, no mesmo passo do resto do painel
 
@@ -20,7 +21,7 @@ namespace Relab
 
         public Scene(Transform p)
         {
-            var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; var b = card.transform; // recorta o frasco e o átomo nos cantos
+            var card = Ui.Round(p, Ui.RightX, -354, W, H, Ui.Card, false); card.gameObject.AddComponent<Mask>().showMaskGraphic = true; Ui.Layer(card); var b = card.transform; // recorta o frasco e o átomo nos cantos
             flask = Ui.Drawing(b, -515, -38, 10, Icons.File("flask")); flask.rectTransform.sizeDelta = new Vector2(240, 220);
             lines = Radio.Lines(b); lines.rectTransform.sizeDelta = new Vector2(W, H); // por cima do frasco: no líquido as bolhas são furos da cor do painel
             atom = Ui.Drawing(b, Bubbles.Atom.x, Bubbles.Atom.y, 330, Icons.Science()); // por cima das bolhas que ele puxa
@@ -45,11 +46,12 @@ namespace Relab
             }
             if (flow && !bubbles.Flow && bubbles.Left == 0) wait = true;
             bubbles.Flow = flow; bubbles.Go(flow ? step * 2.6f : dt * Bubbles.Rest); if (bubbles.Touches != seen) { seen = bubbles.Touches; speedUp += 0.3f; wait = false; }
-            tally.See(nowSci, nowPart, nowData, cap); tally.Go(dt, flow, wait, bubbles.Last);
+            tally.See(nowSci, nowPart, nowData, cap); tally.Go(dt, flow, wait, flow ? 0 : bubbles.Last);
             Spin(step * 24, sending && !upload.Held, upload.Part, upload.Failures);
             var c = Color.Lerp(Ui.Dim, Ui.Lime, hot); atom.color = flask.color = c; speed.color = Color.Lerp(Ui.Dim, Ui.Bright, on);
-            string dim = "<size=62%><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + ">"; done.text = (tally.Part * 100).ToString("N0") + "%" + dim + "  " + Text.L("dataN", tally.Data.ToString("N0")) + "</color></size>"; stored.text = tally.Sci.ToString("N0") + dim + " /" + cap.ToString("N0") + "</color></size>";
-            lines.Clear(); Atom(cap, sending, c); bubbles.Draw(lines, c); lines.SetVerticesDirty();
+            int a1 = (int)Math.Round(tally.Part * 100), a2 = (int)Math.Round(tally.Data), a3 = (int)Math.Round(tally.Sci), a4 = (int)cap;
+            if (a1 != seenPart || a2 != seenData || a3 != seenSci || a4 != seenCap) { seenPart = a1; seenData = a2; seenSci = a3; seenCap = a4; done.text = (tally.Part * 100).ToString("N0") + "%" + dim + "  " + Text.L("dataN", tally.Data.ToString("N0")) + "</color></size>"; stored.text = tally.Sci.ToString("N0") + dim + " /" + cap.ToString("N0") + "</color></size>"; }
+            lines.Clear(); Atom(cap, sending, c); bubbles.Draw(lines, c); lines.Done();
         }
         // Quanto mais perto de 100% enviado, mais depressa gira. Se o envio falha, trava na hora: passa um pouco do ponto e volta, como uma mola
         void Spin(float idle, bool sending, float sent, int fails)

@@ -13,8 +13,22 @@ namespace Relab
     {
         struct Seg { public Vector2 a, b; public Color32 c; public float w; public bool glow; public Vector2[] face; public float r, from, to; }
         const float Soft = 1.3f; // largura da borda que some aos poucos
-        readonly List<Seg> segs = new List<Seg>();
+        List<Seg> segs = new List<Seg>(), built = new List<Seg>(); // o que está sendo desenhado, e o que está na tela
         public void Clear() { segs.Clear(); }
+        // Só refaz o desenho se algo mudou o bastante para se ver
+        public void Done()
+        {
+            bool same = segs.Count == built.Count; for (int n = 0; same && n < segs.Count; n++) same = Same(segs[n], built[n]);
+            if (same) return;
+            var t = built; built = segs; segs = t; SetVerticesDirty();
+        }
+        static bool Near(float a, float b, float room) { float d = a - b; return d < room && d > -room; }
+        static bool Same(Seg a, Seg b)
+        {
+            const float Px = 0.12f; float turn = a.r > 0 ? Px / a.r : 1;
+            return a.face == null && b.face == null && a.glow == b.glow && a.c.r == b.c.r && a.c.g == b.c.g && a.c.b == b.c.b && a.c.a == b.c.a && (a.a == a.b) == (b.a == b.b) && Near(a.a.x, b.a.x, Px) && Near(a.a.y, b.a.y, Px) && Near(a.b.x, b.b.x, Px) && Near(a.b.y, b.b.y, Px)
+                && Near(a.w, b.w, 0.06f) && Near(a.r, b.r, Px) && Near(a.from, b.from, turn) && Near(a.to, b.to, turn);
+        }
         // Só entra o pedaço que cabe no quadro: perto da câmera uma linha pode ter milhares de pontos de comprimento
         public void Line(Vector2 a, Vector2 b, Color c, float w)
         {
@@ -35,10 +49,13 @@ namespace Relab
         // Forma cheia, sem reentrâncias; o contorno por cima deixa a borda macia
         public void Face(Vector2[] p, Color c) { segs.Add(new Seg { face = p, c = c }); }
         static Vector2 Dir(float a) { return new Vector2(Mathf.Cos(a), Mathf.Sin(a)); }
+        // Direções de um círculo de N lados, feitas uma vez só
+        static readonly Vector2[][] rings = new Vector2[121][];
+        static Vector2[] Ring(int N) { if (rings[N] == null) { var r = rings[N] = new Vector2[N]; for (int n = 0; n < N; n++) r[n] = Dir(n * Mathf.PI * 2 / N); } return rings[N]; }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
-            foreach (var s in segs)
+            foreach (var s in built)
             {
                 var clear = s.c; clear.a = 0; int i = vh.currentVertCount;
                 if (s.face != null)
@@ -66,10 +83,10 @@ namespace Relab
                 }
                 if (s.a == s.b) // ponto redondo
                 {
-                    int N = Mathf.Clamp((int)(s.w * 0.8f), 20, 120); vh.AddVert(s.a, s.c, Vector2.zero);
+                    int N = Mathf.Clamp((int)(s.w * 0.8f), 20, 120); var ring = Ring(N); vh.AddVert(s.a, s.c, Vector2.zero);
                     for (int n = 0; n < N; n++)
                     {
-                        float g = n * Mathf.PI * 2 / N; var dir = new Vector2(Mathf.Cos(g), Mathf.Sin(g)); int p = i + 1 + n * 2, q = i + 1 + (n + 1) % N * 2;
+                        var dir = ring[n]; int p = i + 1 + n * 2, q = i + 1 + (n + 1) % N * 2;
                         var mid = s.c; if (s.glow) mid.a = (byte)(mid.a * 0.3f); vh.AddVert(s.a + dir * (s.glow ? s.w * 0.4f : s.w - Soft / 2), mid, Vector2.zero); vh.AddVert(s.a + dir * (s.w + Soft / 2), clear, Vector2.zero);
                         vh.AddTriangle(i, p, q); vh.AddTriangle(p, p + 1, q + 1); vh.AddTriangle(p, q + 1, q);
                     }
@@ -77,8 +94,8 @@ namespace Relab
                 }
                 var d = s.b - s.a; if (d.sqrMagnitude < 1e-6f) continue;
                 var side = new Vector2(-d.y, d.x).normalized; float inner = Mathf.Max(0, s.w - Soft) / 2, outer = (s.w + Soft) / 2;
-                foreach (var e in new[] { s.a, s.b })
-                { vh.AddVert(e - side * outer, clear, Vector2.zero); vh.AddVert(e - side * inner, s.c, Vector2.zero); vh.AddVert(e + side * inner, s.c, Vector2.zero); vh.AddVert(e + side * outer, clear, Vector2.zero); }
+                for (int k = 0; k < 2; k++)
+                { var e = k == 0 ? s.a : s.b; vh.AddVert(e - side * outer, clear, Vector2.zero); vh.AddVert(e - side * inner, s.c, Vector2.zero); vh.AddVert(e + side * inner, s.c, Vector2.zero); vh.AddVert(e + side * outer, clear, Vector2.zero); }
                 for (int n = 0; n < 3; n++) { vh.AddTriangle(i + n, i + n + 1, i + n + 5); vh.AddTriangle(i + n, i + n + 5, i + n + 4); }
             }
         }
@@ -89,7 +106,7 @@ namespace Relab
     class MapPanel : MonoBehaviour, IDragHandler, IScrollHandler, IPointerClickHandler
     {
         const float Tan = 0.364f; // metade da altura da imagem, por unidade de distância
-        RectTransform rt; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, destName, bodyName, otherName;
+        RectTransform rt, labels; RenderTexture tex; Camera cam; Light lamp; MapLines lines; TextMeshProUGUI shipName, destName, bodyName, otherName;
         readonly List<TextMeshProUGUI> moonNames = new List<TextMeshProUGUI>(), stopNames = new List<TextMeshProUGUI>();
         readonly List<Globe> globes = new List<Globe>(); readonly List<CelestialBody> solid = new List<CelestialBody>(); // "solid" = os que escondem linhas
         readonly List<CelestialBody> near = new List<CelestialBody>(); CelestialBody parent; // astros em volta que o mapa desenha
@@ -109,7 +126,8 @@ namespace Relab
             m.cam.cullingMask = 1 << Globe.Layer; m.cam.renderingPath = RenderingPath.Forward; m.cam.clearFlags = CameraClearFlags.SolidColor; m.cam.backgroundColor = new Color32(9, 8, 12, 255); m.cam.aspect = w / h;
             m.lamp = new GameObject("luz").AddComponent<Light>(); m.lamp.transform.SetParent(m.cam.transform, false); m.lamp.transform.localRotation = Quaternion.Euler(12, 18, 0);
             m.lamp.type = LightType.Directional; m.lamp.cullingMask = m.cam.cullingMask; m.lamp.intensity = 1.35f; m.lamp.shadows = LightShadows.None; m.lamp.enabled = false;
-            var l = Ui.Node("linhas", img, 0, 0, w, h, typeof(CanvasRenderer)); m.lines = l.gameObject.AddComponent<MapLines>(); m.lines.raycastTarget = false;
+            var l = Ui.Node("linhas", img, 0, 0, w, h, typeof(CanvasRenderer)); m.lines = l.gameObject.AddComponent<MapLines>(); m.lines.raycastTarget = false; Ui.Layer(l);
+            m.labels = Ui.Node("nomes", img, 0, 0, w, h); Ui.Layer(m.labels); img = m.labels;
             m.bodyName = Ui.Txt(img, 0, 0, 300, 30, 25, Ui.Dim, ""); m.otherName = Ui.Txt(img, 0, 0, 300, 30, 25, Ui.Dim, ""); m.shipName = Ui.Txt(img, 0, 0, 460, 34, 31, Ui.Lime, ""); m.destName = Ui.Txt(img, 0, 0, 460, 34, 31, Ui.Bright, "");
             return m;
         }
@@ -154,7 +172,7 @@ namespace Relab
             if (v == vessel && followShip == follow && (v == null || v.mainBody == body)) return;
             vessel = v; follow = followShip; body = v == null ? null : v.mainBody; dirty = true; dest = null; route = null; fitted = null; grow = 1; if (body != null) { home = body.position; here = there = Root(body); } gliding = false; focus = wantOffset = Vector3.zero;
             foreach (var t in moonNames) Destroy(t.gameObject);
-            moonNames.Clear(); Clear();
+            moonNames.Clear(); seat.Clear(); Clear();
             if (body == null || body.scaledBody == null) return;
             globes.Add(new Globe(body)); solid.Add(body); near.Clear(); near.AddRange(body.orbitingBodies); parent = follow && body.referenceBody != null && body.referenceBody != body && body.referenceBody != Planetarium.fetch.Sun ? body.referenceBody : null;
             if (parent != null) { near.Add(parent); near.AddRange(parent.orbitingBodies.Where(m => m != body)); solid.Add(parent); }
@@ -166,13 +184,14 @@ namespace Relab
             // começa olhando o lado iluminado, um pouco de lado
             var star = Planetarium.fetch.Sun; var sun = star == body ? Vector3.forward : (Vector3)(star.position - body.position).normalized;
             yaw = Mathf.Atan2(sun.x, sun.z) * Mathf.Rad2Deg + 35; shipUT = Planetarium.GetUniversalTime(); spin.Clear(); moonUT.Clear();
-            foreach (var m in near) moonNames.Add(Ui.Txt(rt, 0, 0, 200, 28, 23, Ui.Dim, m.displayName.LocalizeRemoveGender()));
+            foreach (var m in near) moonNames.Add(Ui.Txt(labels, 0, 0, 200, 28, 23, Ui.Dim, m.displayName.LocalizeRemoveGender()));
             bodyName.text = body.displayName.LocalizeRemoveGender(); shipName.text = v.GetDisplayName();
         }
+        readonly HashSet<Vessel> along = new HashSet<Vessel>(); // naves do caminho do sinal
         // Destino e caminho do sinal; ao trocar de destino a câmera desliza até enquadrar as duas naves
         public void Aim(Vessel to, Route r)
         {
-            route = r; if (body == null || body.scaledBody == null) return;
+            route = r; along.Clear(); if (r != null) foreach (var p in r.All.SelectMany(x => x.stops)) if (p.vessel != null) along.Add(p.vessel); if (body == null || body.scaledBody == null) return;
             if (to != null) Solid(to.mainBody);
             if (r != null) foreach (var p in r.All.SelectMany(x => x.stops)) if (p.vessel != null) Solid(p.vessel.mainBody); else Solid(Planetarium.fetch.Home);
             string path = to == null ? "sem " + relays.Count + " " + ships.Count : to.id + (r == null ? "" : string.Join(">", r.All.SelectMany(x => x.stops).Select(p => p.Name).ToArray()));
@@ -244,9 +263,9 @@ namespace Relab
         void Glide()
         {
             if (!follow) return;
-            float k = 1 - Mathf.Exp(-5 * Time.unscaledDeltaTime); var want = At(vessel.GetWorldPos3D()); if (dest != null) want = (want + At(dest.GetWorldPos3D())) / 2 + wantOffset;
+            float k = 1 - Mathf.Exp(-5 * dt); var want = At(vessel.GetWorldPos3D()); if (dest != null) want = (want + At(dest.GetWorldPos3D())) / 2 + wantOffset;
             if ((want - focus).magnitude > dist * 0.001f) dirty = true;
-            focus = Vector3.Lerp(focus, want, gliding && wantDist < dist ? 1 - Mathf.Exp(-14 * Time.unscaledDeltaTime) : k); if (!gliding) return; // ao se aproximar, mira antes de chegar perto, para o mapa não ficar vazio no caminho
+            focus = Vector3.Lerp(focus, want, gliding && wantDist < dist ? 1 - Mathf.Exp(-14 * dt) : k); if (!gliding) return; // ao se aproximar, mira antes de chegar perto, para o mapa não ficar vazio no caminho
             yaw = Mathf.LerpAngle(yaw, wantYaw, k); pitch = Mathf.Lerp(pitch, wantPitch, k); dist = Mathf.Lerp(dist, wantDist, k); dirty = true;
             if (Mathf.Abs(dist - wantDist) < wantDist * 0.002f && Mathf.Abs(Mathf.DeltaAngle(yaw, wantYaw)) < 0.1f) gliding = false;
         }
@@ -254,12 +273,19 @@ namespace Relab
         bool Inside(Vector3 eye) { foreach (var s in solid) if ((eye - (Vector3)(Where(s) * Inv)).magnitude < Rad(s) * Inv * 1.15f) return true; return false; }
 
         Quaternion shotLook; Vector3 shotEye;
+        float dt, shotAt; bool fading; // tempo desde a última conta
         void LateUpdate()
         {
-            int under = Under(Ui.Mouse); over = under < 0 ? null : hot[under]; hot.Clear(); hotAt.Clear(); hotShip.Clear(); hotName.Clear(); foreach (var t in fleetNames) t.enabled = false;
-            lines.Clear(); foreach (var t in stopNames) t.enabled = false;
-            if (dest == null) destName.enabled = false; otherName.enabled = false;
-            if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; foreach (var t in relayNames) t.enabled = false; lines.SetVerticesDirty(); return; }
+            // com tudo parado as naves mal andam na tela: basta refazer 30 vezes por segundo
+            dt += Time.unscaledDeltaTime; bool lively = dirty || gliding || fading || sending || TimeWarp.CurrentRateIndex > 0; if (!lively && dt < Ui.Beat) return;
+            fading = false; Refresh(); dt = 0;
+        }
+        void Refresh()
+        {
+            int under = Under(Ui.Mouse); over = under < 0 ? null : hot[under]; hot.Clear(); hotAt.Clear(); hotShip.Clear(); hotName.Clear();
+            lines.Clear(); bool named = false;
+            if (dest == null) destName.enabled = false;
+            if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; otherName.enabled = false; Off(relayNames, 0); Off(fleetNames, 0); Off(stopNames, 0); lines.Done(); return; }
             home = Map(body.position); Glide(); bool chosen = follow && !choosing && route != null && dest != null; float faint = chosen ? 0.4f : 1; // rota escolhida: só o arco em destaque
             var center = body.scaledBody.transform.position;
             var look = Quaternion.Euler(pitch, yaw + 180, 0); cam.transform.rotation = look; var ahead = look * Vector3.forward; float away = dist;
@@ -273,14 +299,15 @@ namespace Relab
                 double u; var o = g.body;
                 if (!spin.TryGetValue(o, out u)) u = now;
                 spin[o] = u = o.inverseRotation || !o.rotates ? now : Chase(u, now, Math.Abs(o.rotationPeriod), 6 / hurry);
-                g.Spin(u == now, 60 * hurry * Time.unscaledDeltaTime); moving |= u != now;
+                g.Spin(u == now, 60 * hurry * dt); moving |= u != now;
                 if (o.referenceBody != body || o == body || follow) continue;
                 if (!moonUT.TryGetValue(o, out u)) u = now;
                 moonUT[o] = Chase(u, now, o.orbit.period, 4 / hurry);
             }
             if (cam.transform.rotation != shotLook || (cam.transform.position - center - shotEye).sqrMagnitude > dist * dist * 1e-8f) { dirty = true; shotLook = cam.transform.rotation; shotEye = cam.transform.position - center; } // a foto acompanha a câmera em todo quadro
             Prepare(center);
-            if (dirty || moving || TimeWarp.CurrentRateIndex > 0 || Time.frameCount % 12 == 0) { Photo(center); dirty = false; }
+            // a foto é o que mais pesa: só com a câmera andando ela sai em todo quadro
+            float since = Time.unscaledTime - shotAt; if (dirty || since > (moving || TimeWarp.CurrentRateIndex > 0 ? Ui.Beat : 0.2f)) { Photo(center); dirty = false; shotAt = Time.unscaledTime; }
 
             for (int n = 0; n < near.Count && n < moonNames.Count; n++)
             {
@@ -288,43 +315,48 @@ namespace Relab
                 Vector2 p; bool behind; if (!Project(Where(m), out p, out behind)) { moonNames[n].enabled = false; continue; }
                 Fade(moonNames[n], Ui.Dim, behind ? 0 : 1); if (!behind && m != parent) lines.Dot(p, 3, Ui.Dim);
                 if (m == parent && Project(Where(m) - new Vector3d(0, Rad(m) * 1.2, 0), out p, out behind)) p -= new Vector2(0, 28);
-                moonNames[n].rectTransform.anchoredPosition = p + new Vector2(0, 16);
+                seat[moonNames[n]] = p + new Vector2(0, 16);
             }
             if (dest != null)
             {
                 var a = Root(body); var b2 = Root(dest.mainBody);
                 if (a != b2) { var o = new Color(0.6f, 0.62f, 0.7f, 0.5f * faint); if (a.orbit != null) Trace(a.orbit, o, 1.5f); if (b2.orbit != null) Trace(b2.orbit, o, 1.5f); } // outro planeta: as órbitas em volta do Sol
                 if (!dest.LandedOrSplashed) Trace(dest.orbit, new Color(0.92f, 0.93f, 0.95f, 0.5f * faint), 1.5f);
-                var w = dest.mainBody; Vector2 q; if (w != body && !near.Contains(w) && Visible(Where(w) - new Vector3d(0, Rad(w) * 1.12, 0), out q)) { otherName.enabled = true; otherName.text = w.displayName.LocalizeRemoveGender(); otherName.rectTransform.anchoredPosition = q - new Vector2(0, 12); }
+                var w = dest.mainBody; Vector2 q; if (w != body && !near.Contains(w) && Visible(Where(w) - new Vector3d(0, Rad(w) * 1.12, 0), out q)) { named = otherName.enabled = true; otherName.text = Text.Name(w); seat[otherName] = q - new Vector2(0, 12); }
             }
+            if (!named) otherName.enabled = false;
             if (!vessel.LandedOrSplashed) { var c = ghost ? Ui.Dim : Ui.Lime; if (follow) c.a = 0.5f * faint; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
             names = 0; if (route != null && dest != null) { int lane = 0; lap = 0; foreach (var r in route.All) lap = Mathf.Max(lap, Lap(r)); foreach (var r in route.All) Path(r, lane++); }
+            Off(stopNames, names);
             Satellites();
             if (ghost) shipName.enabled = false;
             else Mark(shipName, Rel(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() : vessel.orbit.getPositionAtUT(ShownTime())), Ui.Lime);
-            if (dest != null)
+            if (dest != null && senders && Choosable && ships.Contains(dest)) destName.enabled = false; // aí ele é uma das naves para escolher
+            else if (dest != null)
             {
                 Mark(destName, Rel(dest.GetWorldPos3D()), Ui.Bright);
                 // dois nomes no mesmo lugar: o do destino vai para baixo do ponto
-                var gap = destName.rectTransform.anchoredPosition - shipName.rectTransform.anchoredPosition;
-                if (Mathf.Abs(gap.y) < 30 && Mathf.Abs(gap.x) < (destName.preferredWidth + shipName.preferredWidth) / 2) destName.rectTransform.anchoredPosition -= new Vector2(0, 44);
+                var gap = At(destName) - At(shipName);
+                if (Mathf.Abs(gap.y) < 30 && Mathf.Abs(gap.x) < (destName.preferredWidth + shipName.preferredWidth) / 2) seat[destName] = At(destName) - new Vector2(0, 44);
             }
             // nome de satélite em cima do nome de uma das pontas: sobe para a linha de cima
-            foreach (var t in stopNames) foreach (var o in new[] { shipName, destName }) if (t.enabled && o.enabled)
+            foreach (var t in stopNames) for (int k = 0; k < 2; k++)
             {
-                var gap = t.rectTransform.anchoredPosition - o.rectTransform.anchoredPosition;
-                if (Mathf.Abs(gap.y) < 28 && Mathf.Abs(gap.x) < (t.preferredWidth + o.preferredWidth) / 2) t.rectTransform.anchoredPosition += new Vector2(0, 30 - gap.y);
+                var o = k == 0 ? shipName : destName; if (!t.enabled || !o.enabled) continue;
+                var gap = At(t) - At(o);
+                if (Mathf.Abs(gap.y) < 28 && Mathf.Abs(gap.x) < (t.preferredWidth + o.preferredWidth) / 2) seat[t] = At(t) + new Vector2(0, 30 - gap.y);
             }
             Fleet();
-            Vector2 b; bodyName.enabled = Visible(new Vector3d(0, -Rad(body) * 1.12, 0), out b); bodyName.rectTransform.anchoredPosition = b - new Vector2(0, 12);
-            lines.SetVerticesDirty();
+            Vector2 b; bodyName.enabled = Visible(new Vector3d(0, -Rad(body) * 1.12, 0), out b); seat[bodyName] = b - new Vector2(0, 12);
+            Seat(); lines.Done();
         }
+        Vector2 At(TextMeshProUGUI t) { Vector2 p; return seat.TryGetValue(t, out p) ? p : t.rectTransform.anchoredPosition; }
         // Atrás de um planeta o ponto some e o nome esmaece
         void Mark(TextMeshProUGUI name, Vector3d at, Color c)
         {
             Vector2 p; bool behind; if (!Project(at, out p, out behind)) { name.enabled = false; return; }
             Fade(name, c, behind ? 0.35f : 1); if (!behind) { lines.Dot(p, 6, Color.black); lines.Dot(p, 4.5f, c); }
-            name.rectTransform.anchoredPosition = p + new Vector2(0, 22);
+            seat[name] = p + new Vector2(0, 22);
         }
 
         // Os outros satélites de retransmissão, para ver a rede inteira
@@ -334,13 +366,13 @@ namespace Relab
             int used = 0; if (follow && (choosing || route == null || dest == null)) for (int n = 0; n + 1 < net.Count; n += 2) Straight(Rel(net[n].precisePosition), Rel(net[n + 1].precisePosition), new Color(0.62f, 0.66f, 0.78f, 0.3f), 1.5f);
             if (follow) foreach (var v in relays)
             {
-                if (v == null || v == vessel || v == dest || (Choosable && ships.Contains(v)) || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
+                if (v == null || v == vessel || v == dest || (Choosable && ships.Contains(v)) || along.Contains(v)) continue;
                 Vector2 p; if (used >= 24 || !Visible(Rel(v.GetWorldPos3D()), out p)) continue;
-                if (relayNames.Count == used) relayNames.Add(Ui.Txt(rt, 0, 0, 360, 32, 27, Ui.Dim, ""));
-                var t = relayNames[used++]; t.enabled = true; t.text = v.GetDisplayName(); t.rectTransform.anchoredPosition = p - new Vector2(0, 16);
+                if (relayNames.Count == used) relayNames.Add(Ui.Txt(labels, 0, 0, 360, 32, 27, Ui.Dim, ""));
+                var t = relayNames[used++]; t.enabled = true; t.text = Text.Name(v); seat[t] = p - new Vector2(0, 16);
                 if (Pickable) { t.color = v == over ? Ui.Bright : Ui.Dim; Knob(v, p, on != null && on.Contains(v.id)); } else { t.color = Ui.Dim; lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim); }
             }
-            for (int n = used; n < relayNames.Count; n++) relayNames[n].enabled = false;
+            Off(relayNames, used);
         }
 
         // Naves que dá para escolher com um clique. As que estão fora do quadro ficam presas na borda, na direção delas
@@ -351,30 +383,33 @@ namespace Relab
         public bool Choosable { get { return chose != null && !locked && !sending && TimeWarp.CurrentRate <= 100; } }
         void Fleet()
         {
-            if (!Choosable) return;
-            if (senders && ships.Contains(dest)) destName.enabled = false;
-            int used = 0; taken.Clear(); dots.Clear(); foreach (var t in new[] { shipName, destName }.Concat(stopNames).Concat(relayNames)) if (t.enabled) taken.Add(t.rectTransform.anchoredPosition);
+            if (!Choosable) { Off(fleetNames, 0); return; }
+            int used = 0; taken.Clear(); dots.Clear(); Take(shipName); Take(destName); foreach (var t in stopNames) Take(t); foreach (var t in relayNames) Take(t);
             foreach (var v in ships)
             {
                 if (v == null || (v == dest && !senders) || (v == vessel && !ghost) || used >= 24) continue;
                 Vector2 p; bool hidden, pinned = Pin(Rel(v.GetWorldPos3D()), out p, out hidden); float side = p.y < 0 ? 1 : -1;
-                if (fleetNames.Count == used) fleetNames.Add(Ui.Txt(rt, 0, 0, 460, 34, 29, Ui.Bright, ""));
-                var t = fleetNames[used++]; t.enabled = true; t.text = v.GetDisplayName() + (v.mainBody == body ? "" : "  (" + v.mainBody.displayName.LocalizeRemoveGender() + ")");
+                if (fleetNames.Count == used) fleetNames.Add(Ui.Txt(labels, 0, 0, 460, 34, 29, Ui.Bright, ""));
+                var t = fleetNames[used++]; t.enabled = true; t.text = v.mainBody == body ? Text.Name(v) : Text.Name(v) + "  (" + Text.Name(v.mainBody) + ")";
                 float half = t.preferredWidth / 2, room = Mathf.Max(0, size.x / 2 - half - 14); var at = Vector2.zero;
                 for (int k = 0; k < 10; k++)
                 {
                     at = p + new Vector2(0, pinned ? side * 24 : -24 - k * 26); at.x = Mathf.Clamp(at.x, -room, room);
-                    if (!taken.Exists(o => Mathf.Abs(o.y - at.y) < 29 && Mathf.Abs(o.x - at.x) < half + 90) && !(pinned && dots.Exists(o => (o - p).magnitude < 34))) break;
+                    if (!Crowded(at, half) && !(pinned && Close(p))) break;
                     if (!pinned) continue;
                     if (Mathf.Abs(p.x) > size.x / 2 - 50) p.y += side * 52; else p.x += (p.x > 0 ? -1 : 1) * (half + 100); // anda pela borda, na direção do meio
                 }
-                taken.Add(at); dots.Add(p); t.rectTransform.anchoredPosition = at;
+                taken.Add(at); dots.Add(p); seat[t] = at;
                 var c = v == over ? Ui.Lime : Ui.Bright; c.a = hidden && v != over ? 0.45f : 1; t.color = c;
                 hot.Add(v); hotAt.Add(p); hotShip.Add(true); hotName.Add(new Vector3(at.x, at.y, half)); lines.Dot(p, 11, c); lines.Dot(p, 8.5f, Color.black); lines.Dot(p, 5, c);
                 if (!pinned) continue;
                 var d = p.normalized; var n = new Vector2(-d.y, d.x); lines.Line(p + d * 24, p + d * 17 + n * 7, c, 3); lines.Line(p + d * 24, p + d * 17 - n * 7, c, 3); // seta para fora do quadro
             }
+            Off(fleetNames, used);
         }
+        void Take(TextMeshProUGUI t) { if (t.enabled) taken.Add(At(t)); }
+        bool Crowded(Vector2 at, float half) { foreach (var o in taken) if (Mathf.Abs(o.y - at.y) < 29 && Mathf.Abs(o.x - at.x) < half + 90) return true; return false; }
+        bool Close(Vector2 p) { foreach (var o in dots) if ((o - p).magnitude < 34) return true; return false; }
         bool Pin(Vector3d rel, out Vector2 p, out bool hidden)
         {
             if (!Project(rel, out p, out hidden))
@@ -401,22 +436,28 @@ namespace Relab
         }
         void Stroke(int parts, Color c, float w)
         {
-            Vector2 last = Vector2.zero; bool was = true;
+            Vector2 last = Vector2.zero, seen = last; bool was = true, straight = shape == Shape.Line;
             for (int n = 0; n <= parts; n++)
             {
                 double t = n / (double)parts; Vector2 p; bool hidden; Project(Point(t), out p, out hidden);
                 if (n > 0 && !(hidden && was))
                 {
-                    if (hidden != was) { var q = Edge((n - 1) / (double)parts, t, was, was ? p : last); if (was) last = q; else p = q; }
+                    if (straight && !hidden && !was && n < parts) { seen = p; continue; } // a reta é um traço só, de uma ponta visível à outra
+                    if (hidden != was) { var q = Edge((n - 1) / (double)parts, t, was, was ? p : straight ? seen : last); if (was) last = q; else p = q; }
+                    if (straight && was && n < parts) { was = false; seen = p; continue; }
                     lines.Line(last, p, c, w);
                 }
-                last = p; was = hidden;
+                last = seen = p; was = hidden;
             }
         }
+        // Lugar de cada nome neste quadro; só vai para a tela no fim, e só se andou
+        readonly Dictionary<TextMeshProUGUI, Vector2> seat = new Dictionary<TextMeshProUGUI, Vector2>();
+        void Seat() { foreach (var s in seat) if (s.Key.enabled && (s.Key.rectTransform.anchoredPosition - s.Value).sqrMagnitude > 0.015f) s.Key.rectTransform.anchoredPosition = s.Value; }
+        static void Off(List<TextMeshProUGUI> l, int from) { for (int n = from; n < l.Count; n++) l[n].enabled = false; }
         // Nomes acendem e apagam aos poucos, em vez de piscar
-        static void Fade(TextMeshProUGUI t, Color c, float to)
+        void Fade(TextMeshProUGUI t, Color c, float to)
         {
-            c.a = Mathf.MoveTowards(t.enabled ? t.color.a : 0, to, Time.unscaledDeltaTime * 4); t.color = c; t.enabled = c.a > 0.01f;
+            c.a = Mathf.MoveTowards(t.enabled ? t.color.a : 0, to, dt * 4); fading |= c.a != to; t.color = c; t.enabled = c.a > 0.01f;
         }
 
         // Cada trecho do sinal é um pulo em arco. Prévia: pontilhado. Enviando: linha cheia com um cometa que vai da nave ao destino.
@@ -472,10 +513,10 @@ namespace Relab
         }
         void Label(int n, Stop p)
         {
-            while (stopNames.Count < n) stopNames.Add(Ui.Txt(rt, 0, 0, 440, 34, 29, Ui.Bright, ""));
+            while (stopNames.Count < n) stopNames.Add(Ui.Txt(labels, 0, 0, 440, 34, 29, Ui.Bright, ""));
             Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at) && !(Choosable && ships.Contains(p.vessel)); if (!t.enabled) return;
             if (Pickable && p.vessel != null) Knob(p.vessel, at, true); else { lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); }
-            t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
+            t.text = p.Name; seat[t] = at - new Vector2(0, 18);
         }
         bool Outside(Vector2 a, Vector2 b) { var h = size / 2; return (a.x < -h.x && b.x < -h.x) || (a.x > h.x && b.x > h.x) || (a.y < -h.y && b.y < -h.y) || (a.y > h.y && b.y > h.y); }
         void Dashes(float len)
@@ -492,7 +533,7 @@ namespace Relab
         void Comet(int lane)
         {
             const float tail = 0.32f;
-            if (flowing) flows[lane] += Time.unscaledDeltaTime / lap;
+            if (flowing) flows[lane] += dt / lap;
             for (int n = 1; n < pts.Count; n++) { if (dim[n]) continue; var c = Ui.Orange; c.a = 0.6f; lines.Line(pts[n - 1], pts[n], c, 2.5f); }
             if (!flowing || flows[lane] < 0) return;
             float head = flows[lane] % (1 + tail), before = befores[lane]; if (head < before) before = -1;
@@ -516,10 +557,10 @@ namespace Relab
 
         // No warp alto as coisas dariam várias voltas por quadro e pareceriam pular. Aqui uma volta leva pelo menos "turn" segundos,
         // e quando o tempo volta ao normal o que ficou para trás segue até o lugar certo, sempre para a frente.
-        static double Chase(double shown, double now, double period, double turn)
+        double Chase(double shown, double now, double period, double turn)
         {
-            double step = period / turn * Time.unscaledDeltaTime; if (!(period > 0) || double.IsInfinity(period)) return now;
-            if (TimeWarp.CurrentRate * Time.unscaledDeltaTime >= step) return shown + step;
+            double step = period / turn * dt; if (!(period > 0) || double.IsInfinity(period)) return now;
+            if (TimeWarp.CurrentRate * dt >= step) return shown + step;
             double left = (now - shown) % period; if (left < 0) left += period;
             return left <= step || left > period * 0.98 ? now : now - left + step;
         }

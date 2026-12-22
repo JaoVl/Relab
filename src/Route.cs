@@ -9,7 +9,7 @@ namespace Relab
     class Stop
     {
         public Vessel vessel; public CommNode node;
-        public string Name { get { return vessel != null ? vessel.GetDisplayName() : KSP.Localization.Localizer.Format(node.displayName); } }
+        public string Name { get { return vessel != null ? Text.Name(vessel) : KSP.Localization.Localizer.Format(node.displayName); } }
         public Vector3d Position { get { return vessel != null ? vessel.GetWorldPos3D() : node.precisePosition; } }
     }
     class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, first = 1, flow = double.MaxValue; public Stop slow; // "flow" = Mits/s que os satélites do meio aguentam; "slow" = o que aguenta menos

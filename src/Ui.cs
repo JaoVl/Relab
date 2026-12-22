@@ -28,6 +28,9 @@ namespace Relab
             rt.anchoredPosition = new Vector2(x, y); rt.sizeDelta = new Vector2(w, h);
             return rt;
         }
+        // Camada própria: o que muda aqui dentro não obriga o jogo a remontar a janela inteira. Só para o que não recebe clique.
+        public static void Layer(Component c) { var k = c.gameObject.AddComponent<Canvas>(); k.overrideSorting = false; k.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent; }
+        public const float Beat = 0.032f; // textos e listas mudam no máximo 30 vezes por segundo; o que se move continua a cada quadro
         public static Image Box(Transform p, float x, float y, float w, float h, Color c)
         { var i = Node("box", p, x, y, w, h, typeof(Image)).GetComponent<Image>(); i.color = c; return i; }
         // A fonte pontilhada do menu do jogo, em toda a tela; a hierarquia vem só do tamanho

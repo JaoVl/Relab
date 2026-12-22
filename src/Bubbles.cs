@@ -35,7 +35,7 @@ namespace Relab
             }
         }
         public const float Rest = 2.2f; // ritmo das que sobraram quando nenhuma nova sai
-        readonly List<Live> live = new List<Live>(); float clock, turn; int next; bool flowing;
+        readonly List<Live> live = new List<Live>(); readonly List<Vector3> outside = new List<Vector3>(); float clock, turn; int next; bool flowing;
 
         public Bubbles() { if (tape == null) Read(); }
         static void Read()
@@ -92,15 +92,17 @@ namespace Relab
         // As do líquido são furos da cor do painel; as de fora, da cor do frasco
         public void Draw(MapLines lines, Color c)
         {
-            for (int side = 0; side < 2; side++)
-                foreach (var l in live)
+            outside.Clear();
+            foreach (var l in live)
+            {
+                if (l.caught) outside.Add(l.at);
+                for (int n = l.caught ? 1 : 0; n < l.group.tracks.Length; n++)
                 {
-                    if (l.caught && side == 1) lines.Dot(l.at, l.at.z, c);
-                    for (int n = l.caught ? 1 : 0; n < l.group.tracks.Length; n++)
-                    {
-                        Vector3 p; int i; var t = l.group.tracks[n]; if (At(l, t, n == 0, out p, out i) && (i >= t.air) == (side == 1) && p.z > 0.7f) lines.Dot(p, p.z, side == 1 ? c : Ui.Card);
-                    }
+                    Vector3 p; int i; var t = l.group.tracks[n]; if (!At(l, t, n == 0, out p, out i) || p.z <= 0.7f) continue;
+                    if (i >= t.air) outside.Add(p); else lines.Dot(p, p.z, Ui.Card);
                 }
+            }
+            foreach (var p in outside) lines.Dot(p, p.z, c); // por cima das do líquido
         }
     }
 }

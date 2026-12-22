@@ -11,15 +11,15 @@ namespace Relab
     {
         public const int Layer = 28; // nenhuma luz do jogo ilumina esta camada
         public readonly CelestialBody body;
-        readonly GameObject go; readonly Material own; float retry; int tries; bool told;
+        readonly GameObject go; readonly MeshRenderer shape; readonly Material own; float retry; int tries; bool told;
         static readonly Dictionary<string, RenderTexture> copies = new Dictionary<string, RenderTexture>(); // valem até fechar o jogo: ao voltar de um voo o Parallax já soltou as texturas
 
         public Globe(CelestialBody b)
         {
-            body = b; go = new GameObject("RelabPlaneta " + b.bodyName, typeof(MeshFilter), typeof(MeshRenderer)); go.layer = Layer; go.SetActive(false);
+            body = b; go = new GameObject("RelabPlaneta " + b.bodyName, typeof(MeshFilter), typeof(MeshRenderer)); go.layer = Layer;
             var mesh = b.scaledBody.GetComponent<MeshFilter>(); var game = b.scaledBody.GetComponent<Renderer>();
             go.GetComponent<MeshFilter>().sharedMesh = mesh == null ? null : mesh.sharedMesh;
-            var r = go.GetComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            var r = shape = go.GetComponent<MeshRenderer>(); r.enabled = false; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
             var look = game == null ? null : game.sharedMaterial;
             // o material do jogo serve, menos o do Parallax, que só funciona na câmera do jogo, e o que está sem textura
             if (look != null && !look.HasProperty("_ColorMap") && b.scaledBody.GetComponent("ScaledOnDemandComponent") == null && look.HasProperty("_MainTex") && look.mainTexture != null) { r.sharedMaterial = look; return; }
@@ -94,7 +94,7 @@ namespace Relab
             else look = Quaternion.AngleAxis(body.rotationPeriod < 0 ? turn : -turn, Vector3.up) * look;
         }
         public void Place(Vector3 at, float grow) { var t = go.transform; t.position = at; t.rotation = look; t.localScale = body.scaledBody.transform.lossyScale * grow; }
-        public void Show(bool on) { go.SetActive(on); }
+        public void Show(bool on) { shape.enabled = on; }
         public void Destroy() { try { Return(); } catch (Exception) { } if (own != null) UnityEngine.Object.Destroy(own); UnityEngine.Object.Destroy(go); }
     }
 }

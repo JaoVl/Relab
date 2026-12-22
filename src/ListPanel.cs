@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace Relab
 {
-    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; public RowMenu menu; public CanvasGroup group; }
+    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN, at = float.NaN; public RowMenu menu; public CanvasGroup group; }
 
     // Botões que aparecem por cima da linha, escurecida, com o mouse nela
     class RowMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
@@ -95,7 +95,7 @@ namespace Relab
         // Chamado a cada quadro. "can": o experimento ainda pode ser mexido; "ready": há destino, rota e antena
         public void Options(Row r, bool can, bool ready, bool marked)
         {
-            var m = r.menu; if (m == null) return;
+            var m = r.menu; if (m == null || (!m.Over && m.layer.alpha == 0 && !m.layer.gameObject.activeSelf && r.state.enabled)) return;
             bool show = can && m.Over; if (!show) m.armed = 0;
             float a = show ? Mathf.MoveTowards(m.layer.alpha, 1, Time.unscaledDeltaTime / 0.12f) : can ? Mathf.MoveTowards(m.layer.alpha, 0, Time.unscaledDeltaTime / 0.12f) : 0;
             m.layer.alpha = a; m.layer.blocksRaycasts = show; m.layer.gameObject.SetActive(show || a > 0);
@@ -114,7 +114,8 @@ namespace Relab
         public void Place(Row r, int n)
         {
             float target = -(RowH + Gap) * n - RowH / 2;
-            r.y = float.IsNaN(r.y) ? target : Mathf.Lerp(r.y, target, 1 - Mathf.Exp(-9 * Time.unscaledDeltaTime)); r.rt.anchoredPosition = new Vector2(-4, r.y);
+            if (r.y == target && r.at == target) return; // já está no lugar
+            r.y = float.IsNaN(r.y) || Mathf.Abs(r.y - target) < 0.05f ? target : Mathf.Lerp(r.y, target, 1 - Mathf.Exp(-9 * Time.unscaledDeltaTime)); r.rt.anchoredPosition = new Vector2(-4, r.at = r.y);
         }
         public void Paint(Row r, Color line, bool glow, bool dim, string state, float progress)
         {

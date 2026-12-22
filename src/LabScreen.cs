@@ -24,7 +24,7 @@ namespace Relab
 
         RelabAddon addon; LabPage lab; RelayPage relay; IPage[] pages;
         readonly Button[] tabs = new Button[2]; readonly RawImage[] tabIcons = new RawImage[2]; readonly TextMeshProUGUI[] tabText = new TextMeshProUGUI[2];
-        TextMeshProUGUI title, phase, science; RawImage atom; Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; bool held, full; float next;
+        TextMeshProUGUI title, phase, science; RawImage atom; Image shade, frame; RectTransform win; RawImage sizeIcon; WindowDrag drag; bool held, full; float next, points = float.NaN;
 
         public static LabScreen Open(RelabAddon addon)
         {
@@ -92,7 +92,7 @@ namespace Relab
             if (addon == null || pages == null) return;
             var page = pages[tab]; bool busy = addon.Busy;
             if (Time.unscaledTime >= next) { next = Time.unscaledTime + 1; page.Read(); }
-            page.Update(title, phase); var rd = ResearchAndDevelopment.Instance; atom.enabled = science.enabled = rd != null; if (rd != null) science.text = rd.Science.ToString("N0"); // total de ciência do jogador
+            page.Update(title, phase); var rd = ResearchAndDevelopment.Instance; atom.enabled = science.enabled = rd != null; if (rd != null && rd.Science != points) science.text = (points = rd.Science).ToString("N0"); // total de ciência do jogador
             tabs[1].interactable = !busy;
             // no warp o jogo piscaria atrás da janela: escurece o fundo; fora dele o jogo fica livre em volta
             if (!full) { var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); }

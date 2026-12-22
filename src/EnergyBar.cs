@@ -41,13 +41,13 @@ namespace Relab
         static string Name() { var d = PartResourceLibrary.Instance == null ? null : PartResourceLibrary.Instance.GetDefinition("ElectricCharge"); return d == null ? "" : d.displayName.LocalizeRemoveGender(); }
         public void Update(Vessel v)
         {
-            if (Time.unscaledTime >= next) { next = Time.unscaledTime + 0.25f; Read(v); }
+            if (Time.unscaledTime < next && v == last) return; next = Time.unscaledTime + 0.25f; last = v; Read(v);
             double part = max <= 0 ? 0 : Math.Min(1, amount / max);
             float on = width * (float)part; fill.rectTransform.sizeDelta = full.sizeDelta = new Vector2(on, 38); empty.sizeDelta = new Vector2(width - on, 38);
             fill.color = part < 0.15 ? Ui.Red : part < 0.35 ? Ui.Orange : Ui.Green;
             valueFull.text = valueEmpty.text = max <= 0 ? "-" : PlayerPrefs.GetInt(Key, 0) == 1 ? amount.ToString("N0") + " / " + max.ToString("N0") : (part * 100).ToString("N0") + "%";
         }
-        Guid ship; double real;
+        Guid ship; double real; Vessel last;
         void Read(Vessel v)
         {
             amount = max = 0; if (v == null) return;
