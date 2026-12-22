@@ -24,8 +24,8 @@ namespace Relab
             flask = Ui.Drawing(b, -515, -38, 10, Icons.File("flask")); flask.rectTransform.sizeDelta = new Vector2(240, 220);
             lines = Radio.Lines(b); lines.rectTransform.sizeDelta = new Vector2(W, H); // por cima do frasco: no líquido as bolhas são furos da cor do painel
             atom = Ui.Drawing(b, Bubbles.Atom.x, Bubbles.Atom.y, 330, Icons.Science()); // por cima das bolhas que ele puxa
-            Ui.Txt(b, -460, 124, 300, 34, 23, Ui.Dim, Text.L("scrData"), TextAlignmentOptions.Left); done = Radio.Number(b, -467, 88, 286, 48);
-            Ui.Txt(b, -160, 124, 300, 34, 23, Ui.Dim, Text.L("scrLab"), TextAlignmentOptions.Left); stored = Radio.Number(b, -200, 88, 220, 48);
+            Ui.Txt(b, -460, 124, 300, 34, 30, Ui.Dim, Text.L("scrData"), TextAlignmentOptions.Left); done = Radio.Number(b, -467, 88, 286, 48);
+            Ui.Txt(b, -160, 124, 300, 34, 30, Ui.Dim, Text.L("scrLab"), TextAlignmentOptions.Left); stored = Radio.Number(b, -200, 88, 220, 48);
             speed = Radio.Number(b, 214, -80, 160, 34); time = Radio.Sign(b, Icons.Clock(), 318, -80, 90); perDay = Radio.Sign(b, Icons.Science(), 448, -80, 150);
         }
         public void Numbers(string speed, string time, string perDay)

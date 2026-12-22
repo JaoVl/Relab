@@ -17,7 +17,7 @@ namespace Relab
         public ExperimentList(Transform parent, float x, float y, float h, Action changed)
         {
             panel = new ListPanel(parent, x, y, h); panel.title.text = Text.L("expTitle");
-            process = Ui.Btn(parent, x, y - h / 2 + 50, 520, 72, Ui.Track, () => { intake.Process(); changed(); }); processText = Ui.Lcd(Ui.Txt(process.transform, 0, 0, 500, 44, 28, Ui.Blue, ""));
+            process = Ui.Btn(parent, x, y - h / 2 + 50, 520, 72, Ui.Track, () => { intake.Process(); changed(); }); processText = Ui.Txt(process.transform, 0, 0, 500, 44, 36, Ui.Blue, "");
         }
 
         public void SetLab(LabInfo i)

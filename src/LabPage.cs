@@ -26,17 +26,17 @@ namespace Relab
         public LabPage(RelabAddon a, Transform win)
         {
             addon = a; Root = Ui.Node("lab", win, 0, 0, 1920, 1060);
-            prev = Ui.Btn(Root, X - W / 2 + 46, 402, 56, 52, Ui.Track, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
-            following = Ui.Btn(Root, X - W / 2 + 110, 402, 56, 52, Ui.Track, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
+            prev = Ui.Btn(Root, X - W / 2 + 46, 402, 56, 52, Ui.Track, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 38, Ui.Bright, "<");
+            following = Ui.Btn(Root, X - W / 2 + 110, 402, 56, 52, Ui.Track, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 38, Ui.Bright, ">");
             list = new ExperimentList(Root, -640, -32, 956, () => Read());
-            map = MapPanel.Create(Root, X, 176, W, 540); map.chose = Pick; hint = Ui.Txt(Root, X - W / 2 + 456, 412, 600, 32, 22, Ui.Dim, Text.L("mapShips"), TextAlignmentOptions.Left); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
+            map = MapPanel.Create(Root, X, 176, W, 540); map.chose = Pick; hint = Ui.Txt(Root, X - W / 2 + 456, 412, 600, 32, 29, Ui.Dim, Text.L("mapShips"), TextAlignmentOptions.Left); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
             for (int n = 0; n < 4; n++)
             {
                 var g = Goals[n]; float w = (W - 36) / 4;
-                goals[n] = Ui.Btn(Root, X - W / 2 + w / 2 + n * (w + 12), -146, w, 80, Ui.Track, () => { if (lab != null) addon.Begin(lab, g); });
-                goalText[n] = Ui.Lcd(Ui.Txt(goals[n].transform, 0, 0, w - 12, 70, 26, Ui.Bright, ""));
+                goals[n] = Ui.Btn(Root, X - W / 2 + w / 2 + n * (w + 12), -150, w, 88, Ui.Track, () => { if (lab != null) addon.Begin(lab, g); });
+                goalText[n] = Ui.Txt(goals[n].transform, 0, 0, w - 12, 70, 36, Ui.Bright, "");
             }
-            stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopWarp()); Ui.Lcd(Ui.Txt(stop.transform, 0, 0, 600, 44, 32, Ui.Lime, Text.L("stop")));
+            stop = Ui.Btn(Root, X, -150, W, 88, Ui.Track, () => addon.StopWarp()); Ui.Txt(stop.transform, 0, 0, 600, 44, 40, Ui.Lime, Text.L("stop"));
             scene = new Scene(Root);
             var low = Ui.Node("energia", Root, X + 366, -476, 10, 10); low.localScale = Vector3.one * 0.8f; energy = new EnergyBar(low, 0, 0, 580); notice = new Notice(Root, X, -40);
         }
@@ -60,7 +60,7 @@ namespace Relab
             {
                 var g = Goals[n]; bool can = lab != null && lab.CanWork;
                 string name = Text.L(g == Goal.Full && can && !lab.FillsUp ? "goalAll" : "goal" + g);
-                goalText[n].text = !can ? name : name + "\n<size=24>" + Text.ShortTime(lab.EndUT(g) - lab.Now) + "   +" + lab.Science(g).ToString("N0") + " " + Text.L("science") + "</size>";
+                goalText[n].text = !can ? name : name + "\n<size=78%>" + Text.ShortTime(lab.EndUT(g) - lab.Now) + "   +" + lab.Science(g).ToString("N0") + " " + Text.L("science") + "</size>";
                 goals[n].interactable = can && !addon.Busy && lab.Reachable(g) && (g != Goal.Full || lab.EndUT(g) - lab.Now > 5);
             }
         }

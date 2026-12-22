@@ -17,13 +17,13 @@ Pick a goal. Relab warps time, sends the science when the lab is full and goes o
 | Goal | What it does |
 |---|---|
 | **Until full** | Stops when the lab is full |
-| **Half of the data** | Processes half of the data |
+| **Half the data** | Processes half of the data |
 | **Optimized** | Gets 85% of the science in less than a third of the time |
-| **Until data runs out** | Processes all the data |
+| **All the data** | Processes all the data |
 
 - The lab needs a scientist. Sending science needs an antenna, signal and power.
-- Warp stops before a maneuver, an encounter or an alarm.
-- To add data, mark experiments stored on the ship and press **Turn into data**.
+- Warp stops before a maneuver, an SOI change or an alarm.
+- To add data, select experiments stored on the vessel and press **Convert to data**.
 
 <div align="center">
 <img src="docs/lab-panel.gif" width="800" alt="The laboratory panel, with processed data and science">
@@ -40,7 +40,7 @@ Send experiments from one ship to another through your satellites.
 
 1. Choose the destination. From the Space Center or the Tracking Station, choose the sender too.
 2. Keep the suggested route, or click satellites on the map to change it.
-3. Mark the experiments to send, or mark none to send them all.
+3. Select the experiments to send, or select none to send them all.
 
 <div align="center">
 <img src="docs/routes.gif" width="800" alt="Changing the route on the map">
@@ -48,7 +48,7 @@ Send experiments from one ship to another through your satellites.
 </div>
 
 - More satellites add up to three paths, limited by the sender's antenna.
-- The slowest leg sets the speed.
+- The slowest link sets the speed.
 - The signal decides how much arrives: at 85%, the destination gets 85% of the data and science. You see both values before sending.
 - Sending only runs at 1x. It stops after 3 seconds without power, signal or antenna.
 - An experiment leaves the sender only after it has fully arrived.

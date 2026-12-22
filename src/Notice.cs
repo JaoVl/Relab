@@ -12,7 +12,7 @@ namespace Relab
         {
             box = Ui.Btn(p, x, y, 420, 76, Ui.Card, Hide); rt = (RectTransform)box.transform;
             edge = Ui.Round(rt, 0, 0, 420, 76, Ui.Yellow, true); sign = Ui.Drawing(rt, -170, 0, 50, Icons.Warning()); cross = Ui.Drawing(rt, 182, 0, 22, Icons.Cross()); cross.color = Ui.Dim;
-            text = Ui.Lcd(Ui.Txt(rt, 6, 0, 300, 46, 32, Ui.Bright, "")); text.enableWordWrapping = false; Hide();
+            text = Ui.Txt(rt, 6, 0, 300, 46, 37, Ui.Bright, ""); text.enableWordWrapping = false; Hide();
         }
         void Hide() { box.gameObject.SetActive(false); }
         // "cause" é o trabalho que parou: cada um avisa uma vez só

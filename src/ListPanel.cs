@@ -42,8 +42,8 @@ namespace Relab
         public ListPanel(Transform parent, float x, float y, float h)
         {
             var panel = root = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; full = height = h - 80;
-            title = Ui.Lcd(Ui.Txt(panel, -90, h / 2 - 34, 340, 40, 31, Ui.Bright, "", TextAlignmentOptions.Left));
-            count = Ui.Txt(panel, 130, h / 2 - 34, 260, 32, 21, Ui.Dim, "", TextAlignmentOptions.Right);
+            title = Ui.Txt(panel, -90, h / 2 - 34, 340, 40, 40, Ui.Bright, "", TextAlignmentOptions.Left);
+            count = Ui.Txt(panel, 130, h / 2 - 34, 260, 32, 27, Ui.Dim, "", TextAlignmentOptions.Right);
             var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>(); window = view.rectTransform;
             content = Ui.Node("content", view.transform, 0, 0, 536, height);
             content.anchorMin = content.anchorMax = content.pivot = new Vector2(0.5f, 1f); content.anchoredPosition = Vector2.zero;
@@ -52,7 +52,7 @@ namespace Relab
             var sb = track.gameObject.AddComponent<Scrollbar>(); sb.handleRect = handle.rectTransform; sb.targetGraphic = handle; sb.direction = Scrollbar.Direction.BottomToTop;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.viewport = view.rectTransform; sr.content = content; sr.horizontal = false; sr.scrollSensitivity = 45;
             sr.movementType = ScrollRect.MovementType.Clamped; sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            empty = Ui.Txt(panel, 0, 60, 460, 90, 23, Ui.Dim, "");
+            empty = Ui.Txt(panel, 0, 60, 460, 90, 32, Ui.Dim, "");
         }
 
         // Reserva o pé da lista para um botão: as linhas não passam por baixo dele
@@ -70,10 +70,10 @@ namespace Relab
             r.bar = Ui.Box(hole.transform, 0, 0, W, RowH, Ui.Lime); r.bar.raycastTarget = false; r.bar.enabled = false; r.bar.rectTransform.pivot = new Vector2(0, 0.5f); r.bar.rectTransform.anchoredPosition = new Vector2(-W / 2, 0);
             r.edge = Ui.Round(r.rt, 0, 0, W, RowH, White, true);
             r.icon = Ui.Drawing(r.rt, -W / 2 + 48, 0, 60, icon); r.side = Ui.Drawing(r.rt, W / 2 - 46, 0, 56, side);
-            r.title = Ui.Lcd(Ui.Txt(r.rt, 2, 24, 336, 34, 26, White, name, TextAlignmentOptions.Left)); r.title.enableAutoSizing = true; r.title.fontSizeMin = 17; r.title.fontSizeMax = 26;
-            r.place = Ui.Txt(r.rt, 2, -3, 336, 28, 19, White, place, TextAlignmentOptions.Left);
-            r.state = Ui.Txt(r.rt, 2, -27, 336, 28, 18, White, "", TextAlignmentOptions.Left);
-            r.state.enableAutoSizing = true; r.state.fontSizeMin = 13; r.state.fontSizeMax = 18; r.state.enableWordWrapping = false; return r;
+            r.title = Ui.Txt(r.rt, 2, 25, 336, 34, 32, White, name, TextAlignmentOptions.Left);
+            r.place = Ui.Txt(r.rt, 2, -3, 336, 28, 25, White, place, TextAlignmentOptions.Left);
+            r.state = Ui.Txt(r.rt, 2, -27, 336, 28, 24, White, "", TextAlignmentOptions.Left);
+            r.state.enableWordWrapping = false; return r;
         }
         public void Menu(Row r, UnityEngine.Events.UnityAction send, UnityEngine.Events.UnityAction mark, UnityEngine.Events.UnityAction discard)
         {
@@ -84,7 +84,7 @@ namespace Relab
             m.only = Tool(box, 97, send, "send", out m.onOnly, out m.onlySign); m.only.colors = Ui.Colors(Ui.Lime, LimeOver, LimeDown);
             m.mark = Tool(box, 157, mark, "check", out m.onMark, out m.markSign);
             m.drop = Tool(box, 217, () => { if (m.Armed) { m.armed = 0; discard(); } else m.armed = Time.unscaledTime + 3; }, "trash", out m.onDrop, out m.dropSign);
-            m.tip = Ui.Txt(box, -41, -27, 250, 28, 19, Ui.Bright, "", TextAlignmentOptions.Left); m.tip.enableAutoSizing = true; m.tip.fontSizeMin = 14; m.tip.fontSizeMax = 19; m.tip.enableWordWrapping = false;
+            m.tip = Ui.Txt(box, -41, -27, 250, 28, 25, Ui.Bright, "", TextAlignmentOptions.Left); m.tip.enableWordWrapping = false;
             box.gameObject.SetActive(false);
         }
         static Button Tool(Transform p, float x, UnityEngine.Events.UnityAction click, string symbol, out PointerOver over, out RawImage sign)

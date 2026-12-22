@@ -53,13 +53,13 @@ namespace Relab
             var back = Ui.Round(transform, place.x, place.y, 1920, 1060, Ui.Back, false); back.raycastTarget = true; win = back.rectTransform;
             drag = back.gameObject.AddComponent<WindowDrag>(); drag.moved = p => place = p;
             frame = Ui.Round(win, 0, 0, 1920, 1060, Ui.Track, true);
-            Ui.Lcd(Ui.Txt(win, -806, 488, 232, 70, 64, Ui.Lime, "Relab", TextAlignmentOptions.Left));
+            Ui.Txt(win, -806, 488, 232, 70, 72, Ui.Lime, "Relab", TextAlignmentOptions.Left);
             const float right = Ui.RightX + Ui.RightW / 2;
             for (int n = 0; n < 2; n++)
             {
                 int k = n; tabs[n] = Ui.Btn(win, -611 + n * 172, 486, 162, 52, Ui.Track, () => Tab(k));
                 tabIcons[n] = Ui.Drawing(tabs[n].transform, -48, 0, 34, n == 0 ? Icons.Experiment("mobileMaterialsLab") : Icons.Dish());
-                tabText[n] = Ui.Lcd(Ui.Txt(tabs[n].transform, 24, 0, 96, 38, 27, Ui.Bright, n == 0 ? "Lab" : "Relay", TextAlignmentOptions.Left));
+                tabText[n] = Ui.Txt(tabs[n].transform, 24, 0, 96, 38, 33, Ui.Bright, n == 0 ? "Lab" : "Relay", TextAlignmentOptions.Left);
             }
             var x = Ui.Btn(win, right - 28, 486, 56, 52, Ui.CloseBack, () => addon.Dismiss()); x.colors = Ui.Colors(Ui.CloseBack, Ui.CloseOver, Ui.CloseDown);
             Ui.Drawing(x.transform, 0, 0, 34, Icons.Cross()).color = Ui.CloseMark;
@@ -67,8 +67,8 @@ namespace Relab
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
-            title = Ui.Lcd(Ui.Txt(win, Ui.RightX, 500, 950, 52, 46, Ui.Bright, "")); title.enableAutoSizing = true; title.enableWordWrapping = false; title.fontSizeMin = 24; title.fontSizeMax = 46; phase = Ui.Txt(win, Ui.RightX, 465, 950, 34, 24, Ui.Dim, "");
-            atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Lcd(Ui.Txt(win, -238, 486, 100, 44, 36, Ui.Bright, "", TextAlignmentOptions.Left)); science.enableAutoSizing = true; science.fontSizeMin = 16; science.fontSizeMax = 36;
+            title = Ui.Txt(win, Ui.RightX, 503, 950, 66, 60, Ui.Bright, ""); title.enableWordWrapping = false; phase = Ui.Txt(win, Ui.RightX, 463, 950, 34, 30, Ui.Dim, "");
+            atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Txt(win, -238, 486, 100, 44, 40, Ui.Bright, "", TextAlignmentOptions.Left);
             Tab(addon.Busy ? 0 : tab);
         }
         public void Tab(int n)

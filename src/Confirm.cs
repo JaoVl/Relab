@@ -20,10 +20,10 @@ namespace Relab
             public readonly RectTransform rt; readonly TextMeshProUGUI before, after;
             public Line(Transform p, Texture2D icon, string name)
             {
-                rt = Ui.Node("linha", p, 0, 0, W, 60); Ui.Drawing(rt, -392, 0, 40, icon).color = Ui.Dim; Ui.Txt(rt, -217, 0, 286, 36, 26, Ui.Bright, name, TextAlignmentOptions.Left);
+                rt = Ui.Node("linha", p, 0, 0, W, 60); Ui.Drawing(rt, -392, 0, 40, icon).color = Ui.Dim; Ui.Txt(rt, -217, 0, 286, 36, 34, Ui.Bright, name, TextAlignmentOptions.Left);
                 before = Value(Kept); after = Value(Sent);
             }
-            TextMeshProUGUI Value(float x) { var t = Ui.Lcd(Ui.Txt(rt, x, 0, 210, 46, 36, Ui.Bright, "")); t.enableWordWrapping = false; t.enableAutoSizing = true; t.fontSizeMin = 18; t.fontSizeMax = 36; return t; }
+            TextMeshProUGUI Value(float x) { var t = Ui.Txt(rt, x, 0, 210, 46, 42, Ui.Bright, ""); t.enableWordWrapping = false; return t; }
             public void Set(float y, string a, string b, Color c) { rt.gameObject.SetActive(true); rt.anchoredPosition = new Vector2(0, y); before.text = a; after.text = b; after.color = c; }
         }
 
@@ -32,17 +32,17 @@ namespace Relab
             root = Ui.Node("confirmar", win, 0, 0, 1920, 1060);
             Ui.Round(root, 0, 0, 1920, 1060, new Color(0.03f, 0.03f, 0.045f, 0.72f), false).raycastTarget = true; // segura os cliques do que está atrás
             var card = Ui.Round(root, Ui.RightX, 20, W, H, Ui.Card, false); card.raycastTarget = true; var b = card.transform; Ui.Round(b, 0, 0, W, H, Ui.Track, true);
-            title = Ui.Lcd(Ui.Txt(b, 0, 280, W - 80, 50, 40, Ui.Bright, "")); title.enableWordWrapping = false; title.enableAutoSizing = true; title.fontSizeMin = 22; title.fontSizeMax = 40;
-            sub = Ui.Txt(b, 0, 236, W - 80, 34, 23, Ui.Dim, "");
+            title = Ui.Txt(b, 0, 280, W - 80, 50, 52, Ui.Bright, ""); title.enableWordWrapping = false;
+            sub = Ui.Txt(b, 0, 236, W - 80, 34, 30, Ui.Dim, "");
             Ui.Round(b, Kept, 25, 230, 366, Ui.Back, false); Ui.Round(b, Sent, 25, 230, 366, Ui.Back, false); edge = Ui.Round(b, Sent, 25, 230, 366, Ui.Lime, true);
-            Ui.Txt(b, Kept, 180, 210, 34, 23, Ui.Dim, Text.L("cfStored")); Ui.Txt(b, Sent, 180, 210, 34, 23, Ui.Dim, Text.L("cfSent"));
-            Ui.Lcd(Ui.Txt(b, Kept, 134, 210, 60, 50, Ui.Bright, "100%")); percent = Ui.Lcd(Ui.Txt(b, Sent, 134, 210, 60, 50, Ui.Lime, ""));
+            Ui.Txt(b, Kept, 180, 210, 34, 30, Ui.Dim, Text.L("cfStored")); Ui.Txt(b, Sent, 180, 210, 34, 30, Ui.Dim, Text.L("cfSent"));
+            Ui.Txt(b, Kept, 134, 210, 60, 50, Ui.Bright, "100%"); percent = Ui.Txt(b, Sent, 134, 210, 60, 50, Ui.Lime, "");
             // os ícones ligados por um traço contam o caminho: dados enviados, dados no laboratório, ciência; embaixo da divisória, o outro destino possível
             for (int n = 0; n < 2; n++) links[n] = Ui.Box(b, -392, 35 - 54 * n, 3, 12, Ui.Dim); split = Ui.Box(b, 0, -81, W - 60, 2, Ui.Track);
             data = new Line(b, Icons.Box(), Text.L("cfData")); science = new Line(b, Icons.Science(), Text.L("cfScience")); lab = new Line(b, Icons.Ship(true), Text.L("cfLab")); made = new Line(b, Icons.Science(), Text.L("cfMade"));
-            warn = Ui.Txt(b, 0, -198, W - 80, 36, 25, Ui.Lime, "");
-            var no = Ui.Btn(b, -285, -274, 270, 72, Ui.Track, Close); Ui.Lcd(Ui.Txt(no.transform, 0, 0, 260, 44, 28, Ui.Bright, Text.L("cfCancel")));
-            var yes = Ui.Btn(b, 140, -274, 560, 72, Ui.Track, () => go()); sendText = Ui.Lcd(Ui.Txt(yes.transform, 0, 0, 540, 44, 30, Ui.Lime, ""));
+            warn = Ui.Txt(b, 0, -198, W - 80, 36, 31, Ui.Lime, "");
+            var no = Ui.Btn(b, -285, -274, 270, 72, Ui.Track, Close); Ui.Txt(no.transform, 0, 0, 260, 44, 36, Ui.Bright, Text.L("cfCancel"));
+            var yes = Ui.Btn(b, 140, -274, 560, 72, Ui.Track, () => go()); sendText = Ui.Txt(yes.transform, 0, 0, 540, 44, 38, Ui.Lime, "");
             Close();
         }
         public void Ask(List<CargoItem> what) { items = what; next = 0; root.gameObject.SetActive(true); root.SetAsLastSibling(); }

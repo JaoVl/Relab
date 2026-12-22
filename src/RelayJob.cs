@@ -72,7 +72,7 @@ namespace Relab
                 else stay++;
             }
             double went = Items.Where(i => i.sent).Sum(i => i.data.dataAmount); string share = (went <= 0 ? 100 : 100 * landed / went).ToString("N0"); Text.Log("enviados " + Done + ", mantidos " + stay + ", chegou " + share + "%");
-            Finish(stay == 0 ? "ok" : "parte", stay == 0 ? Text.L("rlDone", Done.ToString(), To.GetDisplayName()) + (share == "100" ? "" : "  -  " + share + "%") : Text.L("rlKept", Done.ToString(), stay.ToString()));
+            Finish(stay == 0 ? "ok" : "parte", stay == 0 ? Text.Count("rlDone", Done) + (share == "100" ? "" : "  -  " + share + "%") : Text.L("rlKept", Done.ToString(), stay.ToString()));
         }
     }
 }

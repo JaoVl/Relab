@@ -30,14 +30,14 @@ namespace Relab
             cargo = new ListPanel(Root, -640, -32, 956); cargo.title.text = Text.L("expTitle");
             places = new ListPanel(Root, -640, -32, 956); places.title.text = Text.L("rlPick");
             map = MapPanel.Create(Root, X, 176, W, 540); map.clicked = Toggle; map.chose = Pick;
-            hint = Ui.Txt(Root, X - W / 2 + 320, 424, 600, 32, 22, Ui.Dim, Text.L("rlHint"), TextAlignmentOptions.Left);
-            auto = Ui.Btn(Root, X + W / 2 - 116, 414, 208, 44, Ui.Track, () => { on = null; Read(); }); Ui.Txt(auto.transform, 0, 0, 196, 34, 21, Ui.Bright, Text.L("rlAuto"));
-            pick = Ui.Btn(Root, X - W / 2 + 380, -146, 760, 80, Ui.Track, () => Choose(!choosing)); pickText = Ui.Lcd(Ui.Txt(pick.transform, 0, 0, 740, 66, 28, Ui.Bright, ""));
-            origin = Ui.Btn(Root, X - W / 2 + 186, -146, 372, 80, Ui.Track, () => Open(list == 2 ? 0 : 2)); originText = Ui.Lcd(Ui.Txt(origin.transform, 0, 0, 352, 66, 26, Ui.Bright, ""));
-            if (!HighLogic.LoadedSceneIsFlight) { var r = (RectTransform)pick.transform; r.anchoredPosition = new Vector2(X - W / 2 + 574, -146); foreach (var i in pick.GetComponentsInChildren<Image>()) i.rectTransform.sizeDelta = new Vector2(372, 80); pickText.rectTransform.sizeDelta = new Vector2(352, 66); }
-            foreach (var t in new[] { pickText, originText }) { t.enableWordWrapping = false; t.enableAutoSizing = true; t.fontSizeMin = 17; t.fontSizeMax = 28; }
-            send = Ui.Btn(Root, X + W / 2 - 249, -146, 498, 80, Ui.Track, Send); sendText = Ui.Lcd(Ui.Txt(send.transform, 0, 0, 480, 70, 28, Ui.Lime, ""));
-            stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopRelay()); Ui.Lcd(Ui.Txt(stop.transform, 0, 0, 600, 44, 32, Ui.Orange, Text.L("rlStop")));
+            hint = Ui.Txt(Root, X - W / 2 + 320, 424, 600, 32, 29, Ui.Dim, Text.L("rlHint"), TextAlignmentOptions.Left);
+            auto = Ui.Btn(Root, X + W / 2 - 116, 414, 208, 44, Ui.Track, () => { on = null; Read(); }); Ui.Txt(auto.transform, 0, 0, 196, 34, 28, Ui.Bright, Text.L("rlAuto"));
+            pick = Ui.Btn(Root, X - W / 2 + 380, -150, 760, 88, Ui.Track, () => Choose(!choosing)); pickText = Ui.Txt(pick.transform, 0, 0, 740, 66, 36, Ui.Bright, "");
+            origin = Ui.Btn(Root, X - W / 2 + 186, -150, 372, 88, Ui.Track, () => Open(list == 2 ? 0 : 2)); originText = Ui.Txt(origin.transform, 0, 0, 352, 66, 36, Ui.Bright, "");
+            if (!HighLogic.LoadedSceneIsFlight) { var r = (RectTransform)pick.transform; r.anchoredPosition = new Vector2(X - W / 2 + 574, -150); foreach (var i in pick.GetComponentsInChildren<Image>()) i.rectTransform.sizeDelta = new Vector2(372, 88); pickText.rectTransform.sizeDelta = new Vector2(352, 66); }
+            foreach (var t in new[] { pickText, originText }) { t.enableWordWrapping = false; }
+            send = Ui.Btn(Root, X + W / 2 - 249, -150, 498, 88, Ui.Track, Send); sendText = Ui.Txt(send.transform, 0, 0, 480, 70, 36, Ui.Lime, "");
+            stop = Ui.Btn(Root, X, -150, W, 88, Ui.Track, () => addon.StopRelay()); Ui.Txt(stop.transform, 0, 0, 600, 44, 40, Ui.Orange, Text.L("rlStop"));
             radio = new Radio(Root); confirm = new Confirm(win, Go);
             var low = Ui.Node("energia", Root, X + 366, -476, 10, 10); low.localScale = Vector3.one * 0.8f; energy = new EnergyBar(low, 0, 0, 580); notice = new Notice(Root, X, -40); if (!Busy) heard = addon.Relay; Open(HighLogic.LoadedSceneIsFlight || Origin() != null ? 0 : 2);
         }
@@ -142,14 +142,14 @@ namespace Relab
                 }
                 places.Fit(list.Count, true); places.empty.text = list.Count == 0 ? Text.L("rlNoPlaces") : "";
             }
-            spots = list; places.count.text = list.Count == 0 ? "" : Text.L("rlPlaces", list.Count.ToString());
+            spots = list; places.count.text = list.Count == 0 ? "" : Text.Count("rlPlaces", list.Count);
         }
 
         public void Update(TextMeshProUGUI title, TextMeshProUGUI phase)
         {
             var job = addon.Relay; bool busy = Busy, mine = job != null && job.From == ship && (busy || job.To == dest); var picked = Picked; double size = picked.Sum(i => i.data.dataAmount);
             if (busy) route = job.Path;
-            double rate = RelayJob.Rate(antenna, route); string hops = route == null ? "-" : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", route.Jumps.ToString());
+            double rate = RelayJob.Rate(antenna, route); string hops = route == null ? Text.L("rlSignal") : route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlSignal") + "  -  " + Text.L("rlJumps", route.Jumps.ToString());
             title.text = ship == null ? "Relay" : ship.GetDisplayName() + (dest == null ? "" : "  >  " + dest.GetDisplayName());
             phase.color = busy ? Ui.Orange : Ui.Dim;
             phase.text = busy ? job.Phase : ship == null ? Text.L("rlPickFrom") : antenna == null ? Text.L("rlNoAntenna") : dest == null ? Text.L("rlPick") : route == null ? Text.L("rlNoSignal")
@@ -159,10 +159,10 @@ namespace Relab
             bool free = !busy && !choosing && dest != null && antenna != null; bool pointing = !busy && map.Choosable && (choosing || dest == null) && map.ships.Count > 0; hint.gameObject.SetActive(pointing || (free && on == null && map.relays.Count > 0)); hint.text = Text.L(pointing ? Sending ? "mapFrom" : "mapTo" : "rlHint"); auto.gameObject.SetActive(free && on != null);
 
             int chosen = Marked.Count; PaintRows();
-            cargo.count.text = items.Count == 0 ? "" : chosen == 0 ? Text.L("rlHas", items.Count(i => !i.sent).ToString()) : Text.L("rlChosen", chosen.ToString(), items.Count(i => !i.sent).ToString());
+            cargo.count.text = items.Count == 0 ? "" : chosen == 0 ? Text.Count("rlHas", items.Count(i => !i.sent)) : Text.L("rlChosen", chosen.ToString(), items.Count(i => !i.sent).ToString());
             originText.text = list == 2 ? Text.L("rlBack") : ship == null ? Text.L("rlPickFrom") : Text.L("rlFrom", ship.GetDisplayName());
             pickText.text = (list == 1 ? Text.L("rlBack") : dest == null ? Text.L("rlPick") : Text.L("rlTo", dest.GetDisplayName())) + "";
-            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=24>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
+            sendText.text = Text.L(chosen == 0 ? "rlSendAll" : "rlSend") + "\n<size=78%>" + size.ToString("N1") + " Mits   " + (rate > 0 ? Text.Time(size / rate) : "-") + "</size>";
             pick.gameObject.SetActive(!busy); origin.gameObject.SetActive(!busy && !HighLogic.LoadedSceneIsFlight); send.gameObject.SetActive(!busy); stop.gameObject.SetActive(busy);
             pick.interactable = ship != null; send.interactable = dest != null && route != null && antenna != null && picked.Count > 0;
 
@@ -179,9 +179,9 @@ namespace Relab
             for (int n = 0; n < spots.Count; n++)
             {
                 var p = spots[n]; bool sel = p.v.id == (Sending ? source : target); places.Place(p.row, n);
-                if (Sending) { places.Paint(p.row, sel ? Ui.Lime : p.holds ? ListPanel.White : ListPanel.Gray, sel, !p.holds, p.holds ? Text.L("rlHas", p.amount.ToString()) : Text.L("rlEmpty"), -1); continue; }
+                if (Sending) { places.Paint(p.row, sel ? Ui.Lime : p.holds ? ListPanel.White : ListPanel.Gray, sel, !p.holds, p.holds ? Text.Count("rlHas", p.amount) : Text.L("rlEmpty"), -1); continue; }
                 places.Paint(p.row, sel ? Ui.Lime : p.route == null || !p.holds ? ListPanel.Gray : ListPanel.White, sel, p.route == null || !p.holds,
-                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L("rlSignal") + " " + (p.route.Keep * 100).ToString("N0") + "%  -  " + (p.route.Jumps <= 1 ? Text.L("rlDirect") : Text.L("rlJumps", p.route.Jumps.ToString())), -1);
+                    !p.holds ? Text.L("rlNoRoom") : p.route == null ? Text.L("rlNoSignal") : Text.L(p.route.Jumps <= 1 ? "rlDirect" : "rlSignal") + " " + (p.route.Keep * 100).ToString("N0") + "%" + (p.route.Jumps <= 1 ? "" : "  -  " + Text.L("rlJumps", p.route.Jumps.ToString())), -1);
             }
         }
         // Mits e ciência guardados; com sinal abaixo de 100%, também a ciência que sobra se enviar

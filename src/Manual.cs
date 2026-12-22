@@ -58,15 +58,15 @@ namespace Relab
 
         static void Head(Transform p, string title, string sub)
         {
-            Ui.Lcd(Ui.Txt(p, -610, 520, 300, 100, 92, Ui.Lime, "Relab", TextAlignmentOptions.Left));
-            Ui.Lcd(Ui.Txt(p, 170, 538, 1180, 64, 52, Ui.Bright, title, TextAlignmentOptions.Left)); Ui.Txt(p, 170, 484, 1180, 40, 28, Ui.Dim, sub, TextAlignmentOptions.Left);
+            Ui.Txt(p, -610, 520, 300, 100, 100, Ui.Lime, "Relab", TextAlignmentOptions.Left);
+            Ui.Txt(p, 170, 538, 1180, 64, 66, Ui.Bright, title, TextAlignmentOptions.Left); Ui.Txt(p, 170, 484, 1180, 40, 37, Ui.Dim, sub, TextAlignmentOptions.Left);
         }
         // Um cartão com desenho, título e explicação
         static void Step(Transform p, int n, float top, Texture2D icon, Color c, string key)
         {
             var b = Ui.Round(p, n % 2 == 0 ? -385 : 385, top - n / 2 * 226, 750, 210, Ui.Card, false).transform;
             Ui.Drawing(b, -300, 0, 104, icon).color = c;
-            Ui.Lcd(Ui.Txt(b, 62, 68, 560, 48, 38, c, Text.L(key + "T"), TextAlignmentOptions.Left)); Ui.Txt(b, 62, -28, 560, 136, 25, Ui.Bright, Text.L(key), TextAlignmentOptions.TopLeft);
+            Ui.Txt(b, 62, 68, 560, 48, 46, c, Text.L(key + "T"), TextAlignmentOptions.Left); Ui.Txt(b, 62, -28, 560, 136, 30, Ui.Bright, Text.L(key), TextAlignmentOptions.TopLeft);
         }
         static void Relay(Transform p)
         {
@@ -77,10 +77,10 @@ namespace Relab
             foreach (float y in new[] { 76f, -76f })
             {
                 var mid = new Vector2(0, y); Leg(l, a + new Vector2(80, y * 0.3f), mid - new Vector2(70, 0), y * 0.35f); Leg(l, mid + new Vector2(70, 0), z + new Vector2(-80, y * 0.3f), y * 0.35f);
-                Ui.Drawing(box, 0, y, 96, Icons.Ship(false)).color = Ui.Orange; Ui.Lcd(Ui.Txt(box, 330, y * 1.55f, 260, 40, 30, Ui.Orange, "3 Mits/s"));
+                Ui.Drawing(box, 0, y, 96, Icons.Ship(false)).color = Ui.Orange; Ui.Txt(box, 330, y * 1.55f, 260, 40, 38, Ui.Orange, "3 Mits/s");
             }
-            Ui.Drawing(box, a.x, 14, 130, Icons.Ship(true)).color = Ui.Lime; Ui.Lcd(Ui.Txt(box, a.x, -80, 300, 40, 30, Ui.Lime, Text.L("manFrom")));
-            Ui.Drawing(box, z.x, 14, 130, Icons.Ship(true)); Ui.Lcd(Ui.Txt(box, z.x, -80, 300, 40, 30, Ui.Bright, "6 Mits/s"));
+            Ui.Drawing(box, a.x, 14, 130, Icons.Ship(true)).color = Ui.Lime; Ui.Txt(box, a.x, -80, 300, 40, 38, Ui.Lime, Text.L("manFrom"));
+            Ui.Drawing(box, z.x, 14, 130, Icons.Ship(true)); Ui.Txt(box, z.x, -80, 300, 40, 38, Ui.Bright, "6 Mits/s");
             Step(p, 0, 20, Icons.Experiment("sample"), Ui.Lime, "manSend"); Step(p, 1, 20, Icons.Beacon(), Ui.Orange, "manRoute"); Step(p, 2, 20, Icons.Clock(), Ui.Bright, "manPack");
             Step(p, 3, 20, Icons.Ship(false), Ui.Orange, "manTwo"); Step(p, 4, 20, Icons.Dish(), Ui.Green, "manSignal"); Step(p, 5, 20, Icons.Bolt(), Ui.Yellow, "manPower");
         }

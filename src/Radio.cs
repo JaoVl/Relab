@@ -36,15 +36,15 @@ namespace Relab
             waves = Lines(b); waves.rectTransform.sizeDelta = new Vector2(W, H);
             dish = Ui.Drawing(b, 0, 0, 10, Icons.File("dish")); tip = Ui.Drawing(b, 0, 0, 10, Icons.File("tip")); // o prato fica parado; só o cone mira
             dish.rectTransform.sizeDelta = tip.rectTransform.sizeDelta = new Vector2(DishW, DishH); dish.rectTransform.anchoredPosition = Hub + Aim * (Reach - DishW / 2); dish.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg); Tilt(0);
-            Ui.Txt(b, -460, 124, 290, 34, 23, Ui.Dim, Text.L("rlData"), TextAlignmentOptions.Left); sent = Number(b, -555, 88, 110, 48);
-            Ui.Txt(b, -230, 124, 160, 34, 23, Ui.Dim, Text.L("rlSignal"), TextAlignmentOptions.Left); signal = Number(b, -255, 88, 110, 48); hops = Ui.Txt(b, -70, 124, 320, 34, 23, Ui.Dim, "", TextAlignmentOptions.Left);
+            Ui.Txt(b, -465, 124, 290, 34, 30, Ui.Dim, Text.L("rlData"), TextAlignmentOptions.Left); sent = Number(b, -555, 88, 110, 48);
+            hops = Ui.Txt(b, -70, 124, 480, 34, 30, Ui.Dim, "", TextAlignmentOptions.Left); signal = Number(b, -255, 88, 110, 48);
             speed = Number(b, 214, -80, 160, 34); time = Sign(b, Icons.Clock(), 318, -80, 90); power = Sign(b, Icons.Bolt(), 448, -80, 62); packs = Sign(b, Icons.Box(), 548, -80, 62);
         }
         internal static MapLines Lines(Transform b) { var l = Ui.Node("linhas", b, 0, 0, 10, 10, typeof(CanvasRenderer)).gameObject.AddComponent<MapLines>(); l.raycastTarget = false; return l; }
         internal static TextMeshProUGUI Sign(Transform b, Texture2D t, float x, float y, float w) { Ui.Drawing(b, x, y, 30, t).color = Ui.Dim; return Number(b, x + 22 + w / 2, y, w, 32); }
         internal static TextMeshProUGUI Number(Transform b, float x, float y, float w, float size)
         {
-            var t = Ui.Lcd(Ui.Txt(b, x, y, w, size + 8, size, Ui.Bright, "", TextAlignmentOptions.Left)); t.enableAutoSizing = true; t.enableWordWrapping = false; t.fontSizeMin = 16; t.fontSizeMax = size; return t;
+            var t = Ui.Txt(b, x, y, w, size + 8, size, Ui.Bright, "", TextAlignmentOptions.Left); t.enableWordWrapping = false; return t;
         }
         // Sobe e desce o cone em volta do pé do prato, que fica parado, alguns graus para cima ou para baixo da mira
         void Tilt(float degrees)

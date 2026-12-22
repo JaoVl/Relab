@@ -27,13 +27,14 @@ namespace Relab
         }
         public static Image Box(Transform p, float x, float y, float w, float h, Color c)
         { var i = Node("box", p, x, y, w, h, typeof(Image)).GetComponent<Image>(); i.color = c; return i; }
-        // A fonte pontilhada do menu do jogo, para títulos e nomes de nave
+        // A fonte pontilhada do menu do jogo, em toda a tela; a hierarquia vem só do tamanho
         public static TMP_FontAsset menuFont;
-        public static TextMeshProUGUI Lcd(TextMeshProUGUI t) { if (menuFont != null) t.font = menuFont; return t; }
         public static TextMeshProUGUI Txt(Transform p, float x, float y, float w, float h, float size, Color c, string s, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             var t = Node("text", p, x, y, w, h, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            if (UISkinManager.TMPFont != null) t.font = UISkinManager.TMPFont;
+            var font = menuFont != null ? menuFont : UISkinManager.TMPFont; if (font != null) t.font = font;
+            // a caixa tem altura de sobra para a linha; o texto comprido encolhe até caber
+            t.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(h, size * 1.35f)); t.enableAutoSizing = true; t.fontSizeMin = size * 0.6f; t.fontSizeMax = size;
             t.fontSize = size; t.color = c; t.alignment = align; t.raycastTarget = false; t.text = s;
             t.enableWordWrapping = h > size * 2; t.overflowMode = size > 40 ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
             return t;
