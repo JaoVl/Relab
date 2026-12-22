@@ -37,7 +37,7 @@ namespace Relab
             Map(p.Card(0, 262, Wide, 400, Space), p);
             Steps(p, -72, "manSend", "manRoute", "manGo", 236);
             Antenna(p.Card(-320, -311, 880, 210, Card), p);
-            var say = p.Card(448, -311, 624, 210, Card); say.Text(0, 68, 580, 52, 46, Yellow, p.L("manSignalT")); say.Text(0, -32, 580, 126, Read, Bright, p.L("manSignal"));
+            var say = p.Card(448, -311, 624, 210, Card); Bold(say, 0, 68, 580, 52, 46, Yellow, p.L("manSignalT"), Fat); say.Text(0, -32, 580, 126, Read, Bright, p.L("manSignal"));
             Fact(p, -384, -511, 752, 158, "symbols/shipProbe", Orange, "manTwo"); Fact(p, 384, -511, 752, 158, "symbols/bolt", Green, "manPower");
         }
         public static void Lab(Sheet p)
@@ -60,18 +60,31 @@ namespace Relab
         static void Head(Sheet p, string tab, string icon, string title, string sub)
         {
             p.Text(-600, 526, 320, 100, 96, Lime, "Relab"); var t = p.Card(-318, 526, 264, 82, Card); t.Icon(icon, -88, 0, 56, 56, Lime); t.Text(38, 0, 176, 50, 42, Lime, tab);
-            p.Text(312, 552, 896, 64, 60, Bright, p.L(title)); p.Text(312, 498, 896, 44, 37, Soft, p.L(sub));
+            Bold(p, 312, 552, 896, 64, 60, Bright, p.L(title), Fat * 1.2f); p.Text(312, 498, 896, 44, 37, Soft, p.L(sub));
         }
-        static void Mark(Sheet p, int n, float x, float y) { p.Dot(V(x, y), 31, Black); p.Dot(V(x, y), 26, Lime); p.Text(x + 1, y, 50, 44, 42, Black, n.ToString(), Sheet.Side.Center); }
+        // A letra do jogo é feita de pontinhos: cópias um pouco deslocadas fecham os vãos e engrossam o traço
+        static void Bold(Sheet p, float x, float y, float w, float h, float size, Color c, string s, float grow, Sheet.Side side = Sheet.Side.Left)
+        {
+            for (int n = 0; n < 4; n++) p.Text(x + (n % 2 == 0 ? grow : -grow), y + (n < 2 ? grow : -grow), w, h, size, c, s, side);
+        }
+        const float Fat = 1.1f;
+        // O número é desenhado com traço cheio: em pontinhos, desse tamanho, não dava para ler
+        static void Mark(Sheet p, int n, float x, float y)
+        {
+            const float w = 6; var o = V(x, y); p.Dot(o, 33, Black); p.Dot(o, 28, Lime);
+            if (n == 1) { p.Line(o + V(-5.5, 8.5), o + V(1.5, 13.5), w, Black); p.Line(o + V(1.5, 13.5), o + V(1.5, -13.5), w, Black); }
+            else if (n == 2) { p.Arc(o + V(0, 5.5), 8, -0.6f, 2.9f, w, Black); p.Line(o + V(6.6, 1), o + V(-8, -13.5), w, Black); p.Line(o + V(-8, -13.5), o + V(8.5, -13.5), w, Black); }
+            else { p.Arc(o + V(-0.5, 7.2), 6.6f, -1.6f, 2.7f, w, Black); p.Arc(o + V(-0.5, -6.6), 7.3f, -2.7f, 1.6f, w, Black); }
+        }
         static void Steps(Sheet p, float y, string a, string b, string c, float h) { Step(p, 1, -512, y, 496, h, a); Step(p, 2, 0, y, 496, h, b); Step(p, 3, 512, y, 496, h, c); }
         static void Step(Sheet p, int n, float x, float y, float w, float h, string key)
         {
-            var b = p.Card(x, y, w, h, Card); Mark(b, n, -w / 2 + 46, h / 2 - 42); b.Text(36, h / 2 - 42, w - 120, 52, 46, Lime, p.L(key + "T")); b.Text(0, -37, w - 40, h - 90, 40, Bright, p.L(key, p.Node));
+            var b = p.Card(x, y, w, h, Card); Mark(b, n, -w / 2 + 46, h / 2 - 42); Bold(b, 36, h / 2 - 42, w - 120, 52, 46, Lime, p.L(key + "T"), Fat); b.Text(0, -37, w - 40, h - 90, 40, Bright, p.L(key, p.Node));
         }
         static void Fact(Sheet p, float x, float y, float w, float h, string icon, Color c, string key)
         {
             var b = p.Card(x, y, w, h, Card); float s = Math.Min(84, h - 34), left = s + 52; b.Icon(icon, -w / 2 + 26 + s / 2, 0, s, s, c);
-            b.Text(left / 2, h / 2 - 34, w - left - 24, 48, 42, c, p.L(key + "T")); b.Text(left / 2, -26, w - left - 24, h - 66, Read, Bright, p.L(key));
+            Bold(b, left / 2, h / 2 - 34, w - left - 24, 48, 42, c, p.L(key + "T"), Fat); b.Text(left / 2, -26, w - left - 24, h - 66, Read, Bright, p.L(key));
         }
         static void Dashes(Sheet p, Vector2 a, Vector2 b, float rise, Color c, float w)
         {
@@ -90,10 +103,19 @@ namespace Relab
             float full = Math.Min(Step(0.42f, 0.47f), 1 - Step(0.93f, 0.98f)); var way = new List<Vector2>(); Hop(way, ship, one, 84); Hop(way, one, lab, 20);
             if (full > 0) Trail(m, way, Color.Lerp(Space, Orange, full * 0.6f), false); if (full < 1) Trail(m, way, Color.Lerp(Orange, Space, full * 0.4f), true); // os traços chegam à cor da linha: a rota nunca some
             if (Phase > 0.47f && Phase < 0.93f) Comet(m, way, (Phase - 0.47f) / 0.46f * 1.32f); // por baixo das bolinhas
-            Sat(m, one, Orange, "Geo 1", 62, -34); Sat(m, two, Dim, "Geo 2", 62, 34); Sat(m, three, Dim, "Geo 3", 62, 0);
-            m.Dot(lab, 9, Bright); m.Text(lab.x + 172, lab.y, 300, 42, 38, Bright, "Kerbin Lab"); m.Dot(ship, 9, Lime); m.Text(ship.x - 172, ship.y, 300, 42, 38, Lime, "Mun Station", Sheet.Side.Right);
+            Sat(m, one, Orange, "Geo 1", 62, -34); Flash(m, one, Ago(way, 200), 14); Sat(m, two, Dim, "Geo 2", 62, 34); Sat(m, three, Dim, "Geo 3", 62, 0);
+            m.Dot(lab, 9, Bright); Flash(m, lab, Ago(way, 400), 9); m.Text(lab.x + 172, lab.y, 300, 42, 38, Bright, "Kerbin Lab"); m.Dot(ship, 9, Lime); m.Text(ship.x - 172, ship.y, 300, 42, 38, Lime, "Mun Station", Sheet.Side.Right);
             m.Text(-330, 172, 800, 42, 34, Soft, p.L("rlHint"));
             float press = Math.Min(Step(0.37f, 0.40f), 1 - Step(0.44f, 0.50f)); var send = m.Card(576, -150, 324, 72, Color.Lerp(Track, Lime, press)); send.Text(0, 0, 300, 50, 44, press > 0.4f ? Space : Lime, p.L("rlSendAll"), Sheet.Side.Center);
+        }
+        // Quando o cometa passa, o ponto acende e solta um anel: sem isso ele parecia ignorar o satélite
+        static float Ago(List<Vector2> way, int stop) { float all = 0, gone = 0; for (int n = 1; n < way.Count; n++) { all += (way[n] - way[n - 1]).magnitude; if (n == stop) gone = all; } return Phase < 0.47f ? -1 : (Phase - 0.47f) / 0.46f * 1.32f - gone / all + 0.015f; }
+        static void Flash(Sheet m, Vector2 at, float ago, float r)
+        {
+            const float lasts = 0.30f; if (ago <= 0 || ago >= lasts) return;
+            float f = ago / lasts, lit = Math.Min(1, f * 8) * (1 - f) * (1 - f); var tip = C(255, 230, 173);
+            for (int n = 0; n < 7; n++) m.Dot(at, r + 34 - n * 5, Fade(Orange, 0.16f * lit));
+            m.Arc(at, r + 4 + 34 * (1 - (1 - f) * (1 - f)), 0, 6.2832f, 4, Fade(tip, lit)); m.Arc(at, r, 0, 6.2832f, 4.5f, Fade(tip, Math.Min(1, lit * 1.4f))); m.Dot(at, r * 0.62f, Fade(tip, Math.Min(1, lit * 1.4f)));
         }
         static float Step(float a, float b) { return Math.Max(0, Math.Min(1, (Phase - a) / (b - a))); }
         static void Hop(List<Vector2> way, Vector2 a, Vector2 b, float rise) { for (int n = way.Count == 0 ? 0 : 1; n <= 200; n++) { float t = n / 200f; way.Add(a + (b - a) * t + V(0, rise * 4 * t * (1 - t))); } }
@@ -166,7 +188,7 @@ namespace Relab
             b.Line(V(smart.x, y0), smart, 3, Fade(Lime, 0.6f)); b.Dot(half, 10, Bright); b.Dot(smart, 14, Lime); b.Dot(end, 10, Bright);
             b.Text(half.x + 78, half.y - 18, 120, 42, 38, Bright, "50%"); b.Text(smart.x + 84, smart.y - 34, 130, 52, 48, Lime, "85%"); b.Text(end.x - 60, end.y - 38, 120, 42, 38, Bright, "100%", Sheet.Side.Right);
             b.Text(x0 + cw - 130, y0 - 28, 260, 40, 36, Soft, p.L("manTime"), Sheet.Side.Right); b.Text(x0 + 130, y0 + ch + 26, 260, 40, 36, Soft, p.L("scienceT"));
-            float x = 428, y = h / 2 - 38; b.Text(x, y, 620, 52, 46, Lime, p.L("manSmartT")); b.Text(x, y - 82, 620, 100, Read, Bright, p.L("manSmart")); y -= 172;
+            float x = 428, y = h / 2 - 38; Bold(b, x, y, 620, 52, 46, Lime, p.L("manSmartT"), Fat); b.Text(x, y - 82, 620, 100, Read, Bright, p.L("manSmart")); y -= 172;
             string[] keys = { "goalFull", "goalHalf", "goalSmart", "goalAll" };
             for (int n = 0; n < 4; n++) { bool on = n == 2; var c = b.Card(x - 158 + n % 2 * 316, y - n / 2 * 68, 304, 58, Track); if (on) b.Frame(x - 158 + n % 2 * 316, y - n / 2 * 68, 304, 58, Lime); c.Text(0, 0, 290, 42, Read, on ? Lime : Bright, p.L(keys[n]), Sheet.Side.Center); }
         }
@@ -183,7 +205,7 @@ namespace Relab
         static readonly string[] Ids = { "crewReport", "evaReport", "atmosphereAnalysis", "temperatureScan", "barometerScan", "seismicScan", "gravityScan", "mobileMaterialsLab", "mysteryGoo", "surfaceSample" }; static readonly int[] Parts = { 100, 100, 60, 50, 50, 45, 40, 35, 30, 25 };
         static void Bars(Sheet b, Sheet p, float h)
         {
-            b.Text(-286, h / 2 - 36, 900, 52, 46, Bright, p.L("manWithout")); b.Text(510, h / 2 - 36, 460, 48, 40, Lime, p.L("manWith"), Sheet.Side.Right); float step = (h - 74) / 5;
+            Bold(b, -286, h / 2 - 36, 900, 52, 46, Bright, p.L("manWithout"), Fat); b.Text(510, h / 2 - 36, 460, 48, 40, Lime, p.L("manWith"), Sheet.Side.Right); float step = (h - 74) / 5;
             for (int n = 0; n < 10; n++)
             {
                 float x = n < 5 ? -380 : 380, y = h / 2 - 74 - step * (n % 5) - 16; var c = Parts[n] == 100 ? Lime : Parts[n] >= 45 ? Yellow : Orange; string id = Ids[n];

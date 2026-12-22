@@ -1,4 +1,4 @@
-"""The three pages as moving pictures. python tools/manual/gif.py <folder with page-NNN.png, one cycle> <prefix> <output prefix>
+"""The three pages as moving pictures. python tools/manual/gif.py <folder with page-NNN.png, one cycle> <prefix> <output prefix> [roll]
 <out>-roll.gif = a window that goes down from page to page and around; <out>-tall.gif = the three pages in one long picture."""
 import sys, glob, subprocess
 import numpy as np
@@ -15,4 +15,5 @@ def save(frames, h, name):
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, h), '-r', '100/%d' % (MS // 10), '-i', '-', '-filter_complex', 'split[a][b];[a]palettegen=max_colors=160:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', name], stdin=subprocess.PIPE)
     for f in frames: p.stdin.write(f.tobytes())
     p.stdin.close(); assert p.wait() == 0
-save(tall, H * 3, out + '-tall.gif'); save(roll(), H, out + '-roll.gif')
+save(tall, H * 3, out + '-tall.gif')
+if sys.argv[4:] == ['roll']: save(roll(), H, out + '-roll.gif')

@@ -80,12 +80,18 @@ Without the part, at most this much arrives, even at 100% signal:
 - These are the game's own transmission values. Relab shows them before you send.
 - To send everything without the part, turn the rule off in the difficulty settings, under **Relab**.
 
+## Manual
+
+The same three pages are in the game, in the KSPedia, under **Relab**.
+
+<div align="center">
+<img src="docs/manual.gif" width="800" alt="The three pages of the manual: sending experiments, faster research and the Sample Analyzer">
+</div>
+
 ## Install
 
 1. Install [ModuleManager](https://github.com/sarbian/ModuleManager).
 2. Copy the `GameData/Relab` folder into the game's `GameData` folder.
-
-The manual is in the KSPedia, under **Relab**.
 
 ## Build
 
