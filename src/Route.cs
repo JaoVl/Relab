@@ -12,21 +12,21 @@ namespace Relab
         public string Name { get { return vessel != null ? vessel.GetDisplayName() : KSP.Localization.Localizer.Format(node.displayName); } }
         public Vector3d Position { get { return vessel != null ? vessel.GetWorldPos3D() : node.precisePosition; } }
     }
-    class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, weakest = 1, first = 1, flow = double.MaxValue; public Stop slow; // "flow" = Mits/s que os satélites do meio aguentam; "slow" = o que aguenta menos
+    class Route { public readonly List<Stop> stops = new List<Stop>(); public double signal, first = 1, flow = double.MaxValue; public Stop slow; // "flow" = Mits/s que os satélites do meio aguentam; "slow" = o que aguenta menos
         public int Jumps { get { return stops.Count - 1; } }
         // Os outros caminhos, quando a pessoa ligou mais de um satélite
         public readonly List<Route> also = new List<Route>();
         public double Flow { get { double f = flow; foreach (var r in also) f += Math.Min(r.flow, 1e9); return f; } }
         public IEnumerable<Route> All { get { yield return this; foreach (var r in also) yield return r; } }
-        // Prêmio por uma rede bem montada: até 1,5x quando todos os trechos são fortes. Vale o trecho mais fraco: 60% não ganha nada, 95% ganha tudo.
-        public double Bonus { get { return 1 + 0.5 * Math.Max(0, Math.Min(1, (weakest - 0.6) / 0.35)); } }
     }
 
     // Caminhos de sinal a partir de uma nave. O sinal de um caminho é o produto dos trechos; vence o mais forte, direto ou por satélites.
+    // Passar pela superfície (antenas de Kerbin ou nave pousada no meio do caminho) perde sinal: só quando não há caminho pelo espaço.
     class Signals
     {
         class Reach { public double signal; public CommNode from; public bool closed; }
-        readonly Vessel source; readonly CommNode start;
+        const double Weak = 0.05; // abaixo disso um caminho não conta
+        readonly Vessel source; readonly CommNode start; readonly bool sky; Signals above;
         readonly Dictionary<CommNode, Reach> best = new Dictionary<CommNode, Reach>();
         readonly Dictionary<CommNode, List<CommLink>> links = new Dictionary<CommNode, List<CommLink>>();
         readonly Dictionary<CommNode, Vessel> owners = new Dictionary<CommNode, Vessel>();
@@ -36,23 +36,31 @@ namespace Relab
         // "on" nulo: o caminho mais forte, um só. Com satélites escolhidos: só eles, e se houver mais de um caminho separado, até três ao mesmo tempo.
         public static Route Pick(Vessel from, Vessel to, HashSet<Guid> on)
         {
-            if (on == null) return new Signals(from).To(to);
+            if (on == null) return new Signals(from).Best(to);
             var skip = new HashSet<CommNode>(); var ground = new HashSet<CommNode>(); var ours = new HashSet<CommNode>();
             foreach (var v in FlightGlobals.Vessels) { var n = Node(v); if (n == null) continue; ours.Add(n); if (v != from && v != to && !on.Contains(v.id)) skip.Add(n); }
             if (CommNetNetwork.Instance != null && CommNetNetwork.Instance.CommNet != null) foreach (var l in CommNetNetwork.Instance.CommNet.Links) { if (!ours.Contains(l.a)) ground.Add(l.a); if (!ours.Contains(l.b)) ground.Add(l.b); }
             var used = new HashSet<CommNode>(skip); used.UnionWith(ground);
-            var main = new Signals(from, used).To(to); if (main == null) return new Signals(from, skip).To(to); // sem satélite que sirva, vale passar pelas antenas de Kerbin
+            var main = new Signals(from, used).To(to); if (main == null || main.signal < Weak) return new Signals(from, skip).Best(to); // sem satélite que sirva, vale passar pelas antenas de Kerbin
             for (var r = main; main.also.Count < 2; )
             {
                 for (int n = 1; n < r.Jumps; n++) used.Add(r.stops[n].node);
-                r = new Signals(from, used).To(to); if (r == null || r.Jumps < 2 || r.signal < 0.05) break;
+                r = new Signals(from, used).To(to); if (r == null || r.Jumps < 2 || r.signal < Weak) break;
                 main.also.Add(r);
             }
             return main;
         }
-        public Signals(Vessel v, HashSet<CommNode> skip = null)
+        // O caminho automático: pelo espaço sempre que houver um que preste
+        public Route Best(Vessel v)
         {
-            source = v; start = Node(v);
+            if (above == null) above = new Signals(source, skipped, true);
+            var r = above.To(v); return r != null && r.signal >= Weak ? r : To(v);
+        }
+        bool Surface(CommNode n) { Vessel o; return n != start && (!owners.TryGetValue(n, out o) || o.LandedOrSplashed); }
+        readonly HashSet<CommNode> skipped;
+        public Signals(Vessel v, HashSet<CommNode> skip = null, bool sky = false)
+        {
+            source = v; start = Node(v); skipped = skip; this.sky = sky;
             if (start == null || !CommNetScenario.CommNetEnabled || CommNetNetwork.Instance == null || CommNetNetwork.Instance.CommNet == null) return;
             foreach (var o in FlightGlobals.Vessels) { var n = Node(o); if (n != null) owners[n] = o; }
             foreach (var l in CommNetNetwork.Instance.CommNet.Links) { if (skip != null && (skip.Contains(l.a) || skip.Contains(l.b))) continue; Of(l.a).Add(l); Of(l.b).Add(l); }
@@ -62,7 +70,7 @@ namespace Relab
                 CommNode u = null; Reach r = null;
                 foreach (var p in best) if (!p.Value.closed && (r == null || p.Value.signal > r.signal)) { u = p.Key; r = p.Value; }
                 if (u == null) break;
-                r.closed = true;
+                r.closed = true; if (sky && Surface(u)) continue; // chega até ali, mas não segue adiante
                 foreach (var l in Of(u))
                 {
                     var to = l.a == u ? l.b : l.a; double s = r.signal * Strength(l, u, u != start, true) * (owners.ContainsKey(to) ? 0.9999 : 0.999); Reach old; // empate: menos pulos, e satélite antes das antenas de Kerbin
@@ -100,15 +108,15 @@ namespace Relab
             var end = Node(v); var r = new Route();
             if (!CommNetScenario.CommNetEnabled) { r.signal = 1; r.stops.Add(new Stop { vessel = source }); r.stops.Add(new Stop { vessel = v }); return r; }
             if (start == null || end == null) return null;
-            CommNode last = null; double direct = Direct(end); r.signal = r.weakest = direct;
+            CommNode last = null; double direct = Direct(end); r.signal = direct;
             foreach (var l in Of(end))
             {
-                var u = l.a == end ? l.b : l.a; Reach b; if (!best.TryGetValue(u, out b)) continue;
-                double s = b.signal * Strength(l, u, u != start, false) * (u == start ? 1 : 0.9999); if (s > r.signal) { r.signal = s; r.weakest = s / b.signal; last = u; }
+                var u = l.a == end ? l.b : l.a; Reach b; if (!best.TryGetValue(u, out b) || (sky && Surface(u))) continue;
+                double s = b.signal * Strength(l, u, u != start, false) * (u == start ? 1 : 0.9999); if (s > r.signal) { r.signal = s; last = u; }
             }
             if (r.signal < 0.001) return null;
             r.stops.Add(new Stop { vessel = v, node = end });
-            for (var n = last; n != null && n != start; n = best[n].from) { r.weakest = Math.Min(r.weakest, best[n].signal / best[best[n].from].signal); Vessel o; owners.TryGetValue(n, out o); r.stops.Insert(0, new Stop { vessel = o, node = n }); }
+            for (var n = last; n != null && n != start; n = best[n].from) { Vessel o; owners.TryGetValue(n, out o); r.stops.Insert(0, new Stop { vessel = o, node = n }); }
             r.stops.Insert(0, new Stop { vessel = source, node = start });
             for (int n = 0; n < r.Jumps; n++)
             {

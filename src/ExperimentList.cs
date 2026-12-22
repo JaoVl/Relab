@@ -30,7 +30,7 @@ namespace Relab
             rows.Clear(); all = i == null ? new List<Experiment>() : Experiments.From(i);
             foreach (var e in all) { string id = e.id; rows[id] = panel.Add(Icons.Experiment(e.kind), e.body == "" ? null : Icons.Planet(e.body), e.title, e.place, () => Select(id)); }
             foreach (var e in intake.all) { string id = e.item.key; rows["nave " + id] = panel.Add(Icons.Experiment(e.item.info.kind), e.item.info.body == "" ? null : Icons.Planet(e.item.info.body), e.item.info.title, e.item.info.place, () => intake.Toggle(id)); }
-            process.gameObject.SetActive(intake.all.Count > 0); panel.Fit(rows.Count + (intake.all.Count > 0 ? 1 : 0), true);
+            process.gameObject.SetActive(intake.all.Count > 0); panel.Foot(intake.all.Count > 0 ? 88 : 0); panel.Fit(rows.Count, true);
         }
         public void Update(double data, bool busy)
         {

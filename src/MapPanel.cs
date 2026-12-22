@@ -11,7 +11,7 @@ namespace Relab
     // Linhas por cima da imagem do mapa (órbitas e pontos)
     class MapLines : MaskableGraphic
     {
-        struct Seg { public Vector2 a, b; public Color32 c; public float w; public bool glow; public Vector2[] face; }
+        struct Seg { public Vector2 a, b; public Color32 c; public float w; public bool glow; public Vector2[] face; public float r, from, to; }
         const float Soft = 1.3f; // largura da borda que some aos poucos
         readonly List<Seg> segs = new List<Seg>();
         public void Clear() { segs.Clear(); }
@@ -30,8 +30,11 @@ namespace Relab
         }
         public void Dot(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r }); }
         public void Glow(Vector2 p, float r, Color c) { segs.Add(new Seg { a = p, b = p, c = c, w = r, glow = true }); }
+        // Arco de um círculo numa faixa só, com as pontas redondas
+        public void Arc(Vector2 center, float r, float from, float to, float w, Color c) { segs.Add(new Seg { a = center, r = r, from = from, to = to, w = w, c = c }); }
         // Forma cheia, sem reentrâncias; o contorno por cima deixa a borda macia
         public void Face(Vector2[] p, Color c) { segs.Add(new Seg { face = p, c = c }); }
+        static Vector2 Dir(float a) { return new Vector2(Mathf.Cos(a), Mathf.Sin(a)); }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -42,6 +45,23 @@ namespace Relab
                 {
                     foreach (var p in s.face) vh.AddVert(p, s.c, Vector2.zero);
                     for (int n = 2; n < s.face.Length; n++) vh.AddTriangle(i, i + n - 1, i + n);
+                    continue;
+                }
+                if (s.r > 0)
+                {
+                    const int Cap = 8; int N = Mathf.Max(24, (int)(Mathf.Abs(s.to - s.from) * 20)); float half = Mathf.Max(0, s.w - Soft) / 2, edge = (s.w + Soft) / 2;
+                    for (int n = 0; n <= N; n++)
+                    {
+                        var dir = Dir(Mathf.Lerp(s.from, s.to, n / (float)N)); int v = i + n * 4;
+                        vh.AddVert(s.a + dir * (s.r - edge), clear, Vector2.zero); vh.AddVert(s.a + dir * (s.r - half), s.c, Vector2.zero); vh.AddVert(s.a + dir * (s.r + half), s.c, Vector2.zero); vh.AddVert(s.a + dir * (s.r + edge), clear, Vector2.zero);
+                        if (n < N) for (int k = 0; k < 3; k++) { vh.AddTriangle(v + k, v + k + 1, v + k + 5); vh.AddTriangle(v + k, v + k + 5, v + k + 4); }
+                    }
+                    if (Mathf.Abs(s.to - s.from) < Mathf.PI * 2 - 0.001f) for (int e = 0; e < 2; e++) // meia-volta em cada ponta; a volta inteira não tem ponta
+                    {
+                        float at = e == 0 ? s.from : s.to, turn = e == 0 ? -Mathf.PI : Mathf.PI; var mid = s.a + Dir(at) * s.r; int v = vh.currentVertCount; vh.AddVert(mid, s.c, Vector2.zero);
+                        for (int n = 0; n <= Cap; n++) { var dir = Dir(at + turn * n / Cap); vh.AddVert(mid + dir * half, s.c, Vector2.zero); vh.AddVert(mid + dir * edge, clear, Vector2.zero); }
+                        for (int n = 0; n < Cap; n++) { int p = v + 1 + n * 2; vh.AddTriangle(v, p, p + 2); vh.AddTriangle(p, p + 1, p + 3); vh.AddTriangle(p, p + 3, p + 2); }
+                    }
                     continue;
                 }
                 if (s.a == s.b) // ponto redondo
@@ -155,7 +175,7 @@ namespace Relab
             route = r; if (body == null || body.scaledBody == null) return;
             if (to != null) Solid(to.mainBody);
             if (r != null) foreach (var p in r.All.SelectMany(x => x.stops)) if (p.vessel != null) Solid(p.vessel.mainBody); else Solid(Planetarium.fetch.Home);
-            string path = to == null ? "sem " + relays.Count : to.id + (r == null ? "" : string.Join(">", r.All.SelectMany(x => x.stops).Select(p => p.Name).ToArray()));
+            string path = to == null ? "sem " + relays.Count + " " + ships.Count : to.id + (r == null ? "" : string.Join(">", r.All.SelectMany(x => x.stops).Select(p => p.Name).ToArray()));
             if (to != dest) { dest = to; touched = false; destName.text = to == null ? "" : to.GetDisplayName(); }
             if (path == fitted) return;
             fitted = path; Zoom(); dirty = true; if (follow && !touched) Fit();
@@ -176,6 +196,7 @@ namespace Relab
             }
             // a rede de satélites em volta das duas pontas também entra na imagem
             foreach (var v in relays) if (v != null && (v.mainBody == body || v.mainBody == other) && v.orbit != null && v.orbit.radius < v.mainBody.Radius * 12) must.Add(At(v.GetWorldPos3D()));
+            if (dest == null) foreach (var v in ships) if (v != null && v.mainBody == body && v.orbit != null && v.orbit.radius < body.Radius * 12) must.Add(At(v.GetWorldPos3D())); // para escolher, as naves em volta aparecem
             // o planeta de cada ponta também aparece inteiro, menos quando as duas naves estão bem perto uma da outra
             foreach (var w in new[] { body, other })
             {
@@ -203,17 +224,19 @@ namespace Relab
         // Satélites que dá para ligar e desligar com um clique, e onde estão na tela
         public Action<Vessel> clicked; public HashSet<Guid> on; readonly List<Vessel> hot = new List<Vessel>(); readonly List<Vector2> hotAt = new List<Vector2>(); Vessel over;
         bool Pickable { get { return clicked != null && follow && dest != null && !choosing && !sending; } }
-        Vessel Under(Vector2 screen)
+        int Under(Vector2 screen)
         {
-            Vector2 p; if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, null, out p)) return null;
-            Vessel best = null; float near = 26; for (int n = 0; n < hot.Count; n++) { float d = Mathf.Min((hotAt[n] - p).magnitude, (hotAt[n] - new Vector2(0, 18) - p).magnitude); if (d < near) { near = d; best = hot[n]; } }
+            Vector2 p; if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, null, out p)) return -1;
+            int best = -1; float near = 26; for (int n = 0; n < hot.Count; n++) { float d = Mathf.Min((hotAt[n] - p).magnitude, Named(n, p) ? 9 : 1e9f); if (d < near) { near = d; best = n; } }
             return best;
         }
-        public void OnPointerClick(PointerEventData e) { if (e.dragging || !Pickable) return; var v = Under(e.position); if (v != null) clicked(v); }
+        public void OnPointerClick(PointerEventData e) { if (e.dragging) return; int n = Under(e.position); if (n < 0) return; if (hotShip[n]) chose(hot[n]); else clicked(hot[n]); }
+        // O nome também recebe o clique, na largura toda dele
+        bool Named(int n, Vector2 p) { var b = hotName[n]; return Mathf.Abs(p.x - b.x) < b.z + 6 && Mathf.Abs(p.y - b.y) < 14; }
         // Bolinha com anel: laranja quando ligado, cinza quando desligado, clara com o mouse em cima
         void Knob(Vessel v, Vector2 p, bool lit)
         {
-            hot.Add(v); hotAt.Add(p); var c = v == over ? Ui.Bright : lit ? Ui.Orange : Ui.Dim;
+            hot.Add(v); hotAt.Add(p); hotShip.Add(false); hotName.Add(new Vector3(p.x, p.y - 17, 45)); var c = v == over ? Ui.Bright : lit ? Ui.Orange : Ui.Dim;
             lines.Dot(p, 10, c); lines.Dot(p, 8, Color.black); lines.Dot(p, 4.5f, lit ? Ui.Orange : c);
         }
         public void OnScroll(PointerEventData e) { gliding = false; touched = true; dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, e.scrollDelta.y), minDist, maxDist); dirty = true; }
@@ -223,7 +246,7 @@ namespace Relab
             if (!follow) return;
             float k = 1 - Mathf.Exp(-5 * Time.unscaledDeltaTime); var want = At(vessel.GetWorldPos3D()); if (dest != null) want = (want + At(dest.GetWorldPos3D())) / 2 + wantOffset;
             if ((want - focus).magnitude > dist * 0.001f) dirty = true;
-            focus = Vector3.Lerp(focus, want, k); if (!gliding) return;
+            focus = Vector3.Lerp(focus, want, gliding && wantDist < dist ? 1 - Mathf.Exp(-14 * Time.unscaledDeltaTime) : k); if (!gliding) return; // ao se aproximar, mira antes de chegar perto, para o mapa não ficar vazio no caminho
             yaw = Mathf.LerpAngle(yaw, wantYaw, k); pitch = Mathf.Lerp(pitch, wantPitch, k); dist = Mathf.Lerp(dist, wantDist, k); dirty = true;
             if (Mathf.Abs(dist - wantDist) < wantDist * 0.002f && Mathf.Abs(Mathf.DeltaAngle(yaw, wantYaw)) < 0.1f) gliding = false;
         }
@@ -233,10 +256,10 @@ namespace Relab
         Quaternion shotLook; Vector3 shotEye;
         void LateUpdate()
         {
-            over = Pickable ? Under(Input.mousePosition) : null; hot.Clear(); hotAt.Clear();
+            int under = Under(Input.mousePosition); over = under < 0 ? null : hot[under]; hot.Clear(); hotAt.Clear(); hotShip.Clear(); hotName.Clear(); foreach (var t in fleetNames) t.enabled = false;
             lines.Clear(); foreach (var t in stopNames) t.enabled = false;
             if (dest == null) destName.enabled = false; otherName.enabled = false;
-            if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; lines.SetVerticesDirty(); return; }
+            if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; foreach (var t in relayNames) t.enabled = false; lines.SetVerticesDirty(); return; }
             home = Map(body.position); Glide(); bool chosen = follow && !choosing && route != null && dest != null; float faint = chosen ? 0.4f : 1; // rota escolhida: só o arco em destaque
             var center = body.scaledBody.transform.position;
             var look = Quaternion.Euler(pitch, yaw + 180, 0); cam.transform.rotation = look; var ahead = look * Vector3.forward; float away = dist;
@@ -274,10 +297,11 @@ namespace Relab
                 if (!dest.LandedOrSplashed) Trace(dest.orbit, new Color(0.92f, 0.93f, 0.95f, 0.5f * faint), 1.5f);
                 var w = dest.mainBody; Vector2 q; if (w != body && !near.Contains(w) && Visible(Where(w) - new Vector3d(0, Rad(w) * 1.12, 0), out q)) { otherName.enabled = true; otherName.text = w.displayName.LocalizeRemoveGender(); otherName.rectTransform.anchoredPosition = q - new Vector2(0, 12); }
             }
-            if (!vessel.LandedOrSplashed) { var c = Ui.Lime; if (follow) c.a = 0.5f * faint; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
+            if (!vessel.LandedOrSplashed) { var c = ghost ? Ui.Dim : Ui.Lime; if (follow) c.a = 0.5f * faint; Trace(vessel.orbit, c, follow ? 1.5f : 2.5f); }
             names = 0; if (route != null && dest != null) { int lane = 0; lap = 0; foreach (var r in route.All) lap = Mathf.Max(lap, Lap(r)); foreach (var r in route.All) Path(r, lane++); }
             Satellites();
-            Mark(shipName, Rel(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() : vessel.orbit.getPositionAtUT(ShownTime())), Ui.Lime);
+            if (ghost) shipName.enabled = false;
+            else Mark(shipName, Rel(vessel.LandedOrSplashed || follow ? vessel.GetWorldPos3D() : vessel.orbit.getPositionAtUT(ShownTime())), Ui.Lime);
             if (dest != null)
             {
                 Mark(destName, Rel(dest.GetWorldPos3D()), Ui.Bright);
@@ -285,6 +309,13 @@ namespace Relab
                 var gap = destName.rectTransform.anchoredPosition - shipName.rectTransform.anchoredPosition;
                 if (Mathf.Abs(gap.y) < 26 && Mathf.Abs(gap.x) < (destName.preferredWidth + shipName.preferredWidth) / 2) destName.rectTransform.anchoredPosition -= new Vector2(0, 44);
             }
+            // nome de satélite em cima do nome de uma das pontas: sobe para a linha de cima
+            foreach (var t in stopNames) foreach (var o in new[] { shipName, destName }) if (t.enabled && o.enabled)
+            {
+                var gap = t.rectTransform.anchoredPosition - o.rectTransform.anchoredPosition;
+                if (Mathf.Abs(gap.y) < 24 && Mathf.Abs(gap.x) < (t.preferredWidth + o.preferredWidth) / 2) t.rectTransform.anchoredPosition += new Vector2(0, 26 - gap.y);
+            }
+            Fleet();
             Vector2 b; bodyName.enabled = Visible(new Vector3d(0, -Rad(body) * 1.12, 0), out b); bodyName.rectTransform.anchoredPosition = b - new Vector2(0, 12);
             lines.SetVerticesDirty();
         }
@@ -303,13 +334,57 @@ namespace Relab
             int used = 0; if (follow && (choosing || route == null || dest == null)) for (int n = 0; n + 1 < net.Count; n += 2) Straight(Rel(net[n].precisePosition), Rel(net[n + 1].precisePosition), new Color(0.62f, 0.66f, 0.78f, 0.3f), 1.5f);
             if (follow) foreach (var v in relays)
             {
-                if (v == null || v == vessel || v == dest || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
+                if (v == null || v == vessel || v == dest || (Choosable && ships.Contains(v)) || (route != null && route.All.Any(x => x.stops.Exists(o => o.vessel == v)))) continue;
                 Vector2 p; if (used >= 24 || !Visible(Rel(v.GetWorldPos3D()), out p)) continue;
                 if (relayNames.Count == used) relayNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 320, 28, 20, Ui.Dim, "")));
                 var t = relayNames[used++]; t.enabled = true; t.text = v.GetDisplayName(); t.rectTransform.anchoredPosition = p - new Vector2(0, 16);
                 if (Pickable) { t.color = v == over ? Ui.Bright : Ui.Dim; Knob(v, p, on != null && on.Contains(v.id)); } else { t.color = Ui.Dim; lines.Dot(p, 4.5f, Color.black); lines.Dot(p, 3, Ui.Dim); }
             }
             for (int n = used; n < relayNames.Count; n++) relayNames[n].enabled = false;
+        }
+
+        // Naves que dá para escolher com um clique. As que estão fora do quadro ficam presas na borda, na direção delas
+        public List<Vessel> ships = new List<Vessel>(); public Action<Vessel> chose; public bool locked, ghost; // "ghost" = a nave do centro é só o ponto de vista, ninguém foi escolhido ainda
+        readonly List<bool> hotShip = new List<bool>(); readonly List<Vector3> hotName = new List<Vector3>(); // centro e meia largura do nome
+        public bool senders; // escolhendo quem envia: o destino também pode ser clicado
+        readonly List<TextMeshProUGUI> fleetNames = new List<TextMeshProUGUI>(); readonly List<Vector2> taken = new List<Vector2>(), dots = new List<Vector2>();
+        public bool Choosable { get { return chose != null && !locked && !sending && TimeWarp.CurrentRate <= 100; } }
+        void Fleet()
+        {
+            if (!Choosable) return;
+            if (senders && ships.Contains(dest)) destName.enabled = false;
+            int used = 0; taken.Clear(); dots.Clear(); foreach (var t in new[] { shipName, destName }.Concat(stopNames).Concat(relayNames)) if (t.enabled) taken.Add(t.rectTransform.anchoredPosition);
+            foreach (var v in ships)
+            {
+                if (v == null || (v == dest && !senders) || (v == vessel && !ghost) || used >= 24) continue;
+                Vector2 p; bool hidden, pinned = Pin(Rel(v.GetWorldPos3D()), out p, out hidden); float side = p.y < 0 ? 1 : -1;
+                if (fleetNames.Count == used) fleetNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 420, 30, 22, Ui.Bright, "")));
+                var t = fleetNames[used++]; t.enabled = true; t.text = v.GetDisplayName() + (v.mainBody == body ? "" : "  (" + v.mainBody.displayName.LocalizeRemoveGender() + ")");
+                float half = t.preferredWidth / 2, room = Mathf.Max(0, size.x / 2 - half - 14); var at = Vector2.zero;
+                for (int k = 0; k < 10; k++)
+                {
+                    at = p + new Vector2(0, pinned ? side * 24 : -24 - k * 26); at.x = Mathf.Clamp(at.x, -room, room);
+                    if (!taken.Exists(o => Mathf.Abs(o.y - at.y) < 25 && Mathf.Abs(o.x - at.x) < half + 90) && !(pinned && dots.Exists(o => (o - p).magnitude < 34))) break;
+                    if (!pinned) continue;
+                    if (Mathf.Abs(p.x) > size.x / 2 - 50) p.y += side * 52; else p.x += (p.x > 0 ? -1 : 1) * (half + 100); // anda pela borda, na direção do meio
+                }
+                taken.Add(at); dots.Add(p); t.rectTransform.anchoredPosition = at;
+                var c = v == over ? Ui.Lime : Ui.Bright; c.a = hidden && v != over ? 0.45f : 1; t.color = c;
+                hot.Add(v); hotAt.Add(p); hotShip.Add(true); hotName.Add(new Vector3(at.x, at.y, half)); lines.Dot(p, 11, c); lines.Dot(p, 8.5f, Color.black); lines.Dot(p, 5, c);
+                if (!pinned) continue;
+                var d = p.normalized; var n = new Vector2(-d.y, d.x); lines.Line(p + d * 24, p + d * 17 + n * 7, c, 3); lines.Line(p + d * 24, p + d * 17 - n * 7, c, 3); // seta para fora do quadro
+            }
+        }
+        bool Pin(Vector3d rel, out Vector2 p, out bool hidden)
+        {
+            if (!Project(rel, out p, out hidden))
+            {
+                var q = (Vector3)(rel * inv); // atrás da câmera: vale só a direção
+                p = new Vector2((view.m00 * q.x + view.m01 * q.y + view.m02 * q.z + view.m03) * size.x, (view.m10 * q.x + view.m11 * q.y + view.m12 * q.z + view.m13) * size.y).normalized * 1e5f; if (p == Vector2.zero) p = new Vector2(1e5f, 0);
+            }
+            float x = size.x / 2 - 44, y = size.y / 2 - (p.y > 0 ? 84 : 44), k = Mathf.Min(1, Mathf.Min(x / Mathf.Max(1, Mathf.Abs(p.x)), y / Mathf.Max(1, Mathf.Abs(p.y))));
+            if (k >= 1) return false;
+            p *= k; hidden = false; return true;
         }
 
         void Straight(Vector3d a, Vector3d b, Color c, float w) { shape = Shape.Line; from = a; way = b - a; Stroke(24, c, w); }
@@ -398,7 +473,7 @@ namespace Relab
         void Label(int n, Stop p)
         {
             while (stopNames.Count < n) stopNames.Add(Ui.Lcd(Ui.Txt(rt, 0, 0, 400, 30, 23, Ui.Bright, "")));
-            Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at); if (!t.enabled) return;
+            Vector2 at; var t = stopNames[n - 1]; t.enabled = Visible(Rel(p.Position), out at) && !(Choosable && ships.Contains(p.vessel)); if (!t.enabled) return;
             if (Pickable && p.vessel != null) Knob(p.vessel, at, true); else { lines.Dot(at, 5, Color.black); lines.Dot(at, 3.5f, Ui.Orange); }
             t.text = p.Name; t.rectTransform.anchoredPosition = at - new Vector2(0, 18);
         }

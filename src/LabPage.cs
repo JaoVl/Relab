@@ -17,9 +17,9 @@ namespace Relab
         static System.Guid ship; // última nave no controle: ao trocar de nave, a aba vai para o laboratório dela
         static uint chosen; // lembra o laboratório entre uma abertura e outra
 
-        readonly RelabAddon addon; readonly ExperimentList list; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice;
+        readonly RelabAddon addon; readonly ExperimentList list; readonly MapPanel map; readonly EnergyBar energy; readonly Notice notice; readonly TextMeshProUGUI hint;
         readonly Button[] goals = new Button[4]; readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[4];
-        readonly Button prev, following, stop; readonly Dial data, science; readonly Scene scene;
+        readonly Button prev, following, stop; readonly Scene scene; readonly Upload upload = new Upload();
         WarpJob job; List<LabInfo> labs = new List<LabInfo>(); LabInfo lab;
         public RectTransform Root { get; private set; }
 
@@ -29,7 +29,7 @@ namespace Relab
             prev = Ui.Btn(Root, X - W / 2 + 46, 402, 56, 52, Ui.Track, () => Step(-1)); Ui.Txt(prev.transform, 0, 0, 50, 40, 28, Ui.Bright, "<");
             following = Ui.Btn(Root, X - W / 2 + 110, 402, 56, 52, Ui.Track, () => Step(1)); Ui.Txt(following.transform, 0, 0, 50, 40, 28, Ui.Bright, ">");
             list = new ExperimentList(Root, -640, -32, 956, () => Read());
-            map = MapPanel.Create(Root, X, 176, W, 540); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
+            map = MapPanel.Create(Root, X, 176, W, 540); map.chose = Pick; hint = Ui.Txt(Root, X - W / 2 + 456, 412, 600, 28, 18, Ui.Dim, Text.L("mapShips"), TextAlignmentOptions.Left); prev.transform.SetAsLastSibling(); following.transform.SetAsLastSibling();
             for (int n = 0; n < 4; n++)
             {
                 var g = Goals[n]; float w = (W - 36) / 4;
@@ -37,12 +37,12 @@ namespace Relab
                 goalText[n] = Ui.Lcd(Ui.Txt(goals[n].transform, 0, 0, w - 12, 70, 26, Ui.Bright, ""));
             }
             stop = Ui.Btn(Root, X, -146, W, 80, Ui.Track, () => addon.StopWarp()); Ui.Lcd(Ui.Txt(stop.transform, 0, 0, 600, 44, 32, Ui.Lime, Text.L("stop")));
-            data = new Dial(Root, -195, Ui.Lime, Text.L("scrData")); science = new Dial(Root, 125, Ui.Blue, Text.L("scrLab"));
-            scene = new Scene(Root, Icons.Science());
-            energy = new EnergyBar(Root, 614, -476, 632); notice = new Notice(Root, X, -40);
+            scene = new Scene(Root);
+            var low = Ui.Node("energia", Root, X + 366, -476, 10, 10); low.localScale = Vector3.one * 0.8f; energy = new EnergyBar(low, 0, 0, 580); notice = new Notice(Root, X, -40);
         }
         public void Follow(WarpJob j) { job = j; chosen = j.LabId; Read(); }
         public void Highlight(string id) { list.Select(id); }
+        void Pick(Vessel v) { var l = labs.FirstOrDefault(x => x.vessel == v); if (l == null || addon.Busy) return; chosen = l.partId; Read(); }
         void Step(int d)
         {
             if (labs.Count < 2 || addon.Busy) return;
@@ -54,7 +54,7 @@ namespace Relab
             if (v != null && v.id != ship && !addon.Busy) { ship = v.id; var own = labs.FirstOrDefault(x => x.vessel == v); if (own != null) chosen = own.partId; }
             lab = labs.FirstOrDefault(x => x.partId == chosen) ?? labs.FirstOrDefault();
             if (lab != null) chosen = lab.partId;
-            list.SetLab(lab); map.Show(lab == null ? null : lab.vessel, false);
+            list.SetLab(lab); map.ships = labs.Select(x => x.vessel).Distinct().ToList(); map.Show(lab == null ? null : lab.vessel, false);
             prev.gameObject.SetActive(labs.Count > 1); following.gameObject.SetActive(labs.Count > 1);
             for (int n = 0; n < 4; n++)
             {
@@ -69,16 +69,17 @@ namespace Relab
             bool mine = job != null && lab != null && job.LabId == lab.partId, busy = addon.Busy;
             notice.Set(job, job != null && job.Failed, job == null ? "" : job.Phase, job != null && job.Result == "sumiu");
             if (busy) foreach (var g in goals) g.interactable = false;
-            prev.interactable = following.interactable = !busy;
+            map.locked = busy; hint.gameObject.SetActive(map.Choosable && map.ships.Count > 1); prev.interactable = following.interactable = !busy;
             title.text = lab == null ? Text.L("none") : lab.vessel.GetDisplayName() + (labs.Count > 1 ? "  (" + (labs.IndexOf(lab) + 1) + "/" + labs.Count + ")" : "");
             phase.text = mine ? job.Phase : lab == null ? "" : lab.Status; phase.color = busy ? Ui.Lime : Ui.Dim;
-            double d = mine ? job.Data : lab == null ? 0 : lab.data, sci = mine ? job.Science : lab == null ? 0 : lab.stored, cap = lab == null ? 0 : lab.cap; float p = mine ? job.Progress : 0;
-            data.Set(p, (p * 100).ToString("N0") + "%", Text.L("scrRemain", d.ToString("N1")));
-            science.Set(cap <= 0 ? 0 : (float)(sci / cap), sci.ToString("N0"), Text.L("scrOf", cap.ToString("N0")));
+            // com a nave carregada e sem warp do Relab vale o que está no laboratório agora: a ciência pode ter saído pelo menu do jogo
+            var now = lab != null && lab.conv != null && !(mine && busy) ? LabWriter.Lab(lab) : null;
+            double d = now != null ? now.dataStored : mine ? job.Data : lab == null ? 0 : lab.data, sci = now != null ? now.storedScience : mine ? job.Science : lab == null ? 0 : lab.stored, cap = lab == null ? 0 : lab.cap; float p = mine ? job.Progress : 0;
             // sem warp do Relab, o tempo é o que falta para encher; o outro número é a ciência por dia agora
-            bool working = lab != null && lab.running && lab.k > 0 && d >= LabMath.DoneData; float rate = TimeWarp.CurrentRate;
-            scene.Set(Ui.Lime, working && rate > 1, working ? 0.22f + 0.2f * Mathf.Log10(Mathf.Max(1, rate)) : 0, rate.ToString("N0") + "x",
-                mine && busy ? Text.Time(job.TimeLeft) : working && lab.CanWork ? Text.ShortTime(lab.EndUT(Goal.Full) - lab.Now) : "-", working ? Text.L("perDay", (lab.k * d * lab.sciMult * KSPUtil.dateTimeFormatter.Day).ToString("N1")) : "-");
+            bool working = lab != null && lab.running && lab.k > 0 && d >= LabMath.DoneData && sci < cap - 0.5; upload.Look(lab); float rate = TimeWarp.CurrentRate;
+            scene.Numbers(rate.ToString("N0") + "x",
+                mine && busy ? Text.ShortTime(job.TimeLeft) : working && lab.CanWork ? Text.ShortTime(lab.EndUT(Goal.Full) - lab.Now) : "-", working ? Text.L("perDay", (lab.k * d * lab.sciMult * KSPUtil.dateTimeFormatter.Day).ToString("N1")) : "-");
+            scene.Draw(working && rate > 1, working ? 0.22f + 0.2f * Mathf.Log10(Mathf.Max(1, rate)) : 0, upload, p, sci, cap, lab == null ? 0u : lab.partId);
             foreach (var g in goals) g.gameObject.SetActive(!busy);
             stop.gameObject.SetActive(busy); list.Update(d, busy); energy.Update(lab == null ? null : lab.vessel);
         }

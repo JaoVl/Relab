@@ -20,8 +20,8 @@ namespace Relab
         public float Progress { get { return total <= 0 ? 1 : (float)Math.Min(1, Sent / total); } }
         internal float ProgressOf(CargoItem i) { return Running && Current < Items.Count && Items[Current] == i ? (float)Math.Min(1, now / Math.Max(0.001, i.data.dataAmount)) : -1; }
 
-        // Sinal fraco deixa o envio mais lento, mas não estraga os dados; uma rede toda forte ganha bônus
-        internal static double Rate(IScienceDataTransmitter t, Route r) { return t == null || r == null ? 0 : Math.Min(t.DataRate * Signals.Pass(r.first), r.Flow) * r.Bonus; }
+        // Sinal fraco deixa o envio mais lento, mas não estraga os dados; 100% é a velocidade cheia da antena
+        internal static double Rate(IScienceDataTransmitter t, Route r) { return t == null || r == null ? 0 : Math.Min(t.DataRate * Signals.Pass(r.first), r.Flow); }
         // A antena aberta mais rápida. A escolha do jogo não serve: ela exige ligação com Kerbin, e aqui basta alcançar a outra nave.
         internal static IScienceDataTransmitter Antenna(Vessel v)
         {

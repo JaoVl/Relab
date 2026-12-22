@@ -1,10 +1,20 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Relab
 {
-    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; }
+    class Row { public RectTransform rt; public Image fill, edge, bar; public RawImage icon, side; public TextMeshProUGUI title, place, state; public float y = float.NaN; public RowMenu menu; }
+
+    // Opções que aparecem na linha com o mouse em cima, no lugar do texto de baixo
+    class RowMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public Button only, mark; public TextMeshProUGUI markText; public bool Over { get; private set; }
+        public void OnPointerEnter(PointerEventData e) { Over = true; }
+        public void OnPointerExit(PointerEventData e) { Over = false; }
+        void OnDisable() { Over = false; }
+    }
 
     // Painel rolável da esquerda, com linhas de contorno arredondado. As duas abas usam o mesmo.
     class ListPanel
@@ -15,14 +25,14 @@ namespace Relab
 
         public readonly TextMeshProUGUI title, count, empty;
         public void Show(bool on) { root.gameObject.SetActive(on); }
-        readonly Transform root; readonly RectTransform content; readonly float height;
+        readonly Transform root; readonly RectTransform content, window; readonly float full; float height;
 
         public ListPanel(Transform parent, float x, float y, float h)
         {
-            var panel = root = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; height = h - 80;
+            var panel = root = Ui.Round(parent, x, y, 560, h, Ui.Card, false).transform; full = height = h - 80;
             title = Ui.Lcd(Ui.Txt(panel, -90, h / 2 - 34, 340, 40, 31, Ui.Bright, "", TextAlignmentOptions.Left));
             count = Ui.Txt(panel, 130, h / 2 - 34, 260, 30, 17, Ui.Dim, "", TextAlignmentOptions.Right);
-            var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>();
+            var view = Ui.Box(panel, 0, -28, 536, height, new Color(0, 0, 0, 0.004f)); view.gameObject.AddComponent<RectMask2D>(); window = view.rectTransform;
             content = Ui.Node("content", view.transform, 0, 0, 536, height);
             content.anchorMin = content.anchorMax = content.pivot = new Vector2(0.5f, 1f); content.anchoredPosition = Vector2.zero;
             var track = Ui.Box(panel, 272, -28, 6, height, Ui.Track); var handle = Ui.Box(track.transform, 0, 0, 0, 0, Ui.Dim);
@@ -32,6 +42,9 @@ namespace Relab
             sr.movementType = ScrollRect.MovementType.Clamped; sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
             empty = Ui.Txt(panel, 0, 60, 460, 90, 20, Ui.Dim, "");
         }
+
+        // Reserva o pé da lista para um botão: as linhas não passam por baixo dele
+        public void Foot(float room) { height = full - room; window.sizeDelta = new Vector2(536, height); window.anchoredPosition = new Vector2(0, -28 + room / 2); }
 
         public Row Add(Texture2D icon, Texture2D side, string name, string place, UnityEngine.Events.UnityAction click)
         {
@@ -48,6 +61,21 @@ namespace Relab
             r.place = Ui.Txt(r.rt, 2, -2, 336, 24, 16, White, place, TextAlignmentOptions.Left);
             r.state = Ui.Txt(r.rt, 2, -25, 336, 22, 15, White, "", TextAlignmentOptions.Left);
             return r;
+        }
+        public void Menu(Row r, string only, UnityEngine.Events.UnityAction send, UnityEngine.Events.UnityAction mark)
+        {
+            var m = r.menu = r.rt.gameObject.AddComponent<RowMenu>();
+            m.only = Ui.Btn(r.rt, -84, -25, 164, 32, Ui.Track, send); Option(m.only, only, Ui.Lime); m.mark = Ui.Btn(r.rt, 70, -25, 128, 32, Ui.Track, mark); m.markText = Option(m.mark, "", Ui.Bright);
+            Options(r, false, false, "");
+        }
+        static TextMeshProUGUI Option(Button b, string text, Color c)
+        {
+            foreach (var i in b.GetComponentsInChildren<Image>()) i.pixelsPerUnitMultiplier = 2.4f; // cantos menores, do tamanho do botão
+            var t = Ui.Txt(b.transform, 0, 0, ((RectTransform)b.transform).sizeDelta.x - 12, 26, 16, c, text); t.enableAutoSizing = true; t.fontSizeMin = 11; t.fontSizeMax = 16; return t;
+        }
+        public void Options(Row r, bool on, bool ready, string mark)
+        {
+            if (r.menu == null) return; r.menu.only.gameObject.SetActive(on); r.menu.mark.gameObject.SetActive(on); r.state.enabled = !on; r.menu.only.interactable = ready; r.menu.markText.text = mark;
         }
         public void Remove(Row r) { Object.Destroy(r.rt.gameObject); }
         public void Fit(int rows, bool top) { content.sizeDelta = new Vector2(536, Mathf.Max(height, rows * (RowH + Gap))); if (top) content.anchoredPosition = Vector2.zero; }

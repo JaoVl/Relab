@@ -100,16 +100,4 @@ namespace Relab
             return ring = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
     }
-
-    // Círculo de andamento com o número no meio
-    class Dial
-    {
-        readonly Image ring; readonly TextMeshProUGUI big, small;
-        public Dial(Transform p, float x, Color c, string label)
-        {
-            ring = Ui.Ring(p, x, -354, 296, c); Ui.Txt(p, x, -302, 210, 24, 17, Ui.Dim, label);
-            big = Ui.Lcd(Ui.Txt(p, x, -350, 240, 66, 62, Ui.Bright, "")); small = Ui.Txt(p, x, -400, 210, 24, 17, Ui.Dim, "");
-        }
-        public void Set(float part, string number, string below) { ring.fillAmount = part; big.text = number; small.text = below; }
-    }
 }

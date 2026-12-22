@@ -4,17 +4,17 @@ namespace Relab
 {
     enum Tone { Send, Hop, Arrive, Done, Fail }
 
-    // Bipes graves e quase no fundo de telemetria, feitos na hora, com um eco leve no fim. Seguem o volume da interface do jogo.
+    // Dados passando: tiques minúsculos que aceleram ou freiam, quase imperceptíveis. Feitos na hora, seguem o volume da interface do jogo.
     static class Sound
     {
-        // Cada nota: quando começa (s), altura (Hz), duração (s), força
+        // Cada som: altura (Hz), duração de um tique (s) e o instante de cada tique (s)
         static readonly float[][] Notes =
         {
-            new[] { 0, 494, 0.034f, 0.6f, 0.045f, 659, 0.034f, 0.7f, 0.09f, 554, 0.034f, 0.6f, 0.135f, 739, 0.034f, 0.7f }, // o pacote sai
-            new[] { 0, 659, 0.03f, 0.55f, 0.05f, 494, 0.045f, 0.55f },                                                       // o satélite repassa
-            new[] { 0, 415, 0.05f, 0.7f, 0.085f, 622, 0.11f, 0.7f },                                                          // o destino responde
-            new[] { 0, 370, 0.06f, 0.8f, 0.09f, 466, 0.06f, 0.8f, 0.18f, 554, 0.06f, 0.8f, 0.27f, 739, 0.2f, 0.7f },        // tudo entregue
-            new[] { 0, 247, 0.13f, 0.9f, 0.18f, 185, 0.24f, 0.9f }                                                             // falhou
+            new[] { 2100, 0.0035f, 0, 0.034f, 0.062f, 0.084f, 0.101f, 0.114f },                                       // o pacote sai: acelera
+            new[] { 2500, 0.0035f, 0, 0.022f },                                                                         // o satélite repassa
+            new[] { 2100, 0.0035f, 0, 0.013f, 0.03f, 0.052f, 0.08f, 0.114f },                                          // o destino recebe: freia
+            new[] { 2400, 0.0035f, 0, 0.03f, 0.055f, 0.075f, 0.092f, 0.106f, 0.118f, 0.128f, 0.137f, 0.145f },         // tudo entregue
+            new[] { 700, 0.012f, 0, 0.07f, 0.14f }                                                                      // falhou: três, graves
         };
         static readonly AudioClip[] clips = new AudioClip[5]; static AudioSource source; static readonly float[] last = new float[5];
         public static int Played; // conta para o teste
@@ -23,21 +23,18 @@ namespace Relab
             int k = (int)tone; if (Time.unscaledTime - last[k] < 0.08f && last[k] > 0) return;
             last[k] = Time.unscaledTime; if (clips[k] == null) clips[k] = Make(Notes[k]);
             if (source == null) { source = new GameObject("RelabSom").AddComponent<AudioSource>(); source.spatialBlend = 0; source.playOnAwake = false; source.bypassEffects = source.bypassReverbZones = true; }
+            source.pitch = Random.Range(0.97f, 1.03f); // nunca dois toques idênticos
             source.PlayOneShot(clips[k], 0.02f * strength * GameSettings.UI_VOLUME); Played++;
         }
         static AudioClip Make(float[] notes)
         {
-            const int rate = 44100; int end = notes.Length - 4, n = (int)((notes[end] + notes[end + 2] + 0.75f) * rate), echo = rate * 14 / 100; var d = new float[n];
-            for (int m = 0; m < notes.Length; m += 4)
-            {
-                int from = (int)(notes[m] * rate), len = (int)((notes[m + 2] + 0.03f) * rate);
-                for (int k = 0; k < len && from + k < n; k++)
+            const int rate = 44100; int n = (int)((notes[notes.Length - 1] + 0.03f) * rate), size = (int)(notes[1] * rate); var d = new float[n];
+            for (int m = 2; m < notes.Length; m++)
+                for (int k = 0; k < size; k++)
                 {
-                    float t = k / (float)rate, up = Mathf.Clamp01(t / 0.012f), down = Mathf.Clamp01((len - k) / (0.03f * rate)); double a = 2 * System.Math.PI * notes[m + 1] * t;
-                    d[from + k] += (float)(System.Math.Sin(a) + 0.12 * System.Math.Sin(2 * a)) * up * up * (3 - 2 * up) * down * down * notes[m + 3];
+                    float up = Mathf.Sin(Mathf.PI * k / (size - 1)); // cada tique abre e fecha macio
+                    d[(int)(notes[m] * rate) + k] += Mathf.Sin(2 * Mathf.PI * notes[0] * (1 + 0.04f * ((m - 2) % 3)) * k / rate) * up * up * 0.8f;
                 }
-            }
-            for (int k = echo; k < n; k++) d[k] += d[k - echo] * 0.24f; // cada volta do eco mais fraca
             var c = AudioClip.Create("Relab", n, 1, rate, false); c.SetData(d, 0); Object.DontDestroyOnLoad(c); return c;
         }
     }
