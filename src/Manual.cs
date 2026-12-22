@@ -78,11 +78,6 @@ namespace Relab
             lines = null; bool many = h > size * 2; Ui.Txt(at, x, y, w, h, size, c, s, side == Side.Left ? (many ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left) : side == Side.Center ? (many ? TextAlignmentOptions.Top : TextAlignmentOptions.Center) : TextAlignmentOptions.Right);
         }
         public override void Icon(string file, float x, float y, float w, float h, Color c, float turn) { lines = null; var i = Ui.Drawing(at, x, y, w, Icons.File(file)); i.rectTransform.sizeDelta = new Vector2(w, h); i.rectTransform.localRotation = Quaternion.Euler(0, 0, turn); i.color = c; }
-        public override void Photo(string file, float w, float h)
-        {
-            lines = null; var f = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData/Relab/Manual/" + file); if (!System.IO.File.Exists(f)) return;
-            var t = new Texture2D(2, 2, TextureFormat.RGB24, true); t.LoadImage(System.IO.File.ReadAllBytes(f)); t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; Ui.Drawing(at, 0, 0, w, t).rectTransform.sizeDelta = new Vector2(w, h);
-        }
         public override void Line(Vector2 a, Vector2 b, float w, Color c) { Lines.Line(a, b, c, w); }
         public override void Arc(Vector2 center, float r, float from, float to, float w, Color c) { Lines.Arc(center, r, from, to, w, c); }
         public override void Dot(Vector2 p, float r, Color c) { Lines.Dot(p, r, c); }

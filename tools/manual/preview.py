@@ -1,10 +1,10 @@
-"""Draws the manual pages without the game. python tools/manual/preview.py <dump.txt> <out.png> <font folder> <pictures folder>
+"""Draws the manual pages without the game. python tools/manual/preview.py <dump.txt> <out.png> <font folder>
 The font folder has atlas.png (signed distance, 512 px) and glyphs.json, taken from the player's own copy of the game: they are not part of this repository."""
 import sys, os, json, math, re
 import numpy as np
 from PIL import Image, ImageDraw
 SS = 2; W, H = 1600 * SS, 1200 * SS
-src, out, font, pics = sys.argv[1:5]; icons = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'GameData', 'Relab', 'Icons')
+src, out, font = sys.argv[1:4]; icons = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'GameData', 'Relab', 'Icons')
 atlas = Image.open(os.path.join(font, 'atlas.png')).convert('L'); G = {int(k): v for k, v in json.load(open(os.path.join(font, 'glyphs.json'))).items()}
 PT, LINE, ASC, DESC = 67, 54.438, 41.875, -12.562
 def col(c, a=1): return tuple(int(round(max(0, min(1, x)) * 255)) for x in c[:3])
@@ -49,8 +49,6 @@ for row in open(src, encoding='utf-8-sig'):
     if kind in ('card', 'frame'):
         x, y, w, h = n; m = rounded(w, h, line=2.5 if kind == 'frame' else 0); paste(way, m, X(x) - m.width / 2, Y(y) - m.height / 2, rgb, a)
         if kind == 'card': layers[text] = (root, X(x), Y(y), (m, X(x) - m.width / 2, Y(y) - m.height / 2)); layers[text + '#'] = (w, h)
-    elif kind == 'photo':
-        f = os.path.join(pics, text); w, h = int(n[0] * SS), int(n[1] * SS); im = Image.open(f).convert('RGB').resize((w, h), Image.LANCZOS); cm, x, y = layers[way][3]; root.paste(im, (int(round(x)), int(round(y))), cm.resize((w, h)))
     elif kind == 'icon':
         x, y, w, h, turn = n; im = Image.open(os.path.join(icons, text + '.png')).convert('RGBA').getchannel('A').resize((max(1, int(w * SS)), max(1, int(h * SS))), Image.LANCZOS); im = im.rotate(turn, Image.BICUBIC, expand=True); paste(way, im, X(x) - im.width / 2, Y(y) - im.height / 2, rgb, a)
     elif kind == 'line': stroke(way, [(X(n[0]), Y(n[1])), (X(n[2]), Y(n[3]))], n[4] * SS, rgb, a)

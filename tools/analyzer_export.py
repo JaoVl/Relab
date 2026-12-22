@@ -2,13 +2,13 @@
 import sys, os, json, math, struct, io
 import numpy as np
 from PIL import Image
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mu
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mu, bc
 src, NAME = sys.argv[1:3]; RADIAL = NAME != 'analyzer'; dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'GameData', 'Relab', 'Parts', 'SampleAnalyzer'); os.makedirs(dst, exist_ok=True)
 def pic(n): return np.asarray(Image.open(os.path.join(src, n + '.png')).convert('RGB')).astype('f') / 255
 def dds(name, a, fmt, renorm=False):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype('u1'), 'RGBA').transpose(Image.FLIP_TOP_BOTTOM); w = im.width; data = b''; n = 0 # the game reads rows from the bottom
     while True:
-        b = io.BytesIO(); im.save(b, 'DDS', pixel_format=fmt); b = b.getvalue(); head = head if n else bytearray(b[:128]); data += b[128:]; n += 1
+        b = io.BytesIO(); im.save(b, 'DDS', pixel_format=fmt); b = b.getvalue(); head = head if n else bytearray(b[:128]); data += bc.better(np.asarray(im), b[128:], fmt); n += 1
         if im.width == 1: break
         im = im.resize((im.width // 2,) * 2, Image.BOX)
     struct.pack_into('<I', head, 8, struct.unpack_from('<I', head, 8)[0] | 0x20000); struct.pack_into('<I', head, 28, n); struct.pack_into('<I', head, 108, 0x401008)
@@ -34,7 +34,7 @@ def node(name, pos=(0, 0, 0), **k): return dict(name=name, pos=pos, rot=(0, 0, 0
 N = 24; ring = [(0.62 * math.cos(2 * math.pi * i / N), y, 0.62 * math.sin(2 * math.pi * i / N)) for y in (-0.25, 0.25) for i in range(N)]
 hull = dict(verts=ring, tris=[sum(([i, N + i, (i + 1) % N, (i + 1) % N, N + i, N + (i + 1) % N] for i in range(N)), []) + sum(([0, i, i + 1] for i in range(1, N - 1)), []) + sum(([N, N + i + 1, N + i] for i in range(1, N - 1)), [])])
 if RADIAL:
-    c = [(x, y, z) for x in (-0.156, 0.156) for y in (-0.265, 0.265) for z in (-0.172, 0.0)]; hull = dict(verts=c, tris=[[0, 1, 3, 0, 3, 2, 4, 7, 5, 4, 6, 7, 0, 5, 1, 0, 4, 5, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 7, 3, 1, 5, 7]])
+    c = [(x, y, z) for x in (-0.156, 0.156) for y in (-0.265, 0.265) for z in (-0.182, 0.0)]; hull = dict(verts=c, tris=[[0, 1, 3, 0, 3, 2, 4, 7, 5, 4, 6, 7, 0, 5, 1, 0, 4, 5, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 7, 3, 1, 5, 7]])
 root = node('SampleAnalyzerRadial' if RADIAL else 'SampleAnalyzer'); root['kids'] = [node('Body', mesh=mesh(m['body']), mats=[0]), node('Rotor', tuple(m['pivot']), mesh=mesh(m['rotor']), mats=[0]), node('Glass', mesh=mesh(m['glass']), mats=[1]), node('Collider', collider=('mesh', 0, 1, hull))]
 T = lambda i: (i, (1.0, 1.0, 0.0, 0.0)); tail = [('_Opacity', 3, (1.0,)), ('_RimFalloff', 3, (0.1,)), ('_RimColor', 0, (0, 0, 0, 0)), ('_TemperatureColor', 0, (0, 0, 0, 0)), ('_BurnColor', 0, (1, 1, 1, 1))]
 mats = [dict(name=NAME, shader='KSP/Emissive/Bumped Specular', props=[('_MainTex', 4, T(0)), ('_BumpMap', 4, T(1)), ('_Color', 0, (1, 1, 1, 1)), ('_SpecColor', 0, (0.8, 0.8, 0.8, 1)), ('_Shininess', 3, (0.35,)), ('_EmissiveColor', 0, (0.8, 0.8, 0.8, 1)), ('_Emissive', 4, T(2))] + tail),

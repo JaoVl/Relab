@@ -19,7 +19,6 @@ namespace Relab
         public override void Frame(float x, float y, float w, float h, Color c) { Put("frame", c, "", x, y, w, h); }
         public override void Text(float x, float y, float w, float h, float size, Color c, string s, Side side) { Put("text", c, s, x, y, w, h, size, (int)side); }
         public override void Icon(string f, float x, float y, float w, float h, Color c, float turn) { Put("icon", c, f, x, y, w, h, turn); }
-        public override void Photo(string f, float w, float h) { Put("photo", Color.white, f, w, h); }
         public override void Line(Vector2 a, Vector2 b, float w, Color c) { Put("line", c, "", a.x, a.y, b.x, b.y, w); }
         public override void Arc(Vector2 p, float r, float from, float to, float w, Color c) { Put("arc", c, "", p.x, p.y, r, from, to, w); }
         public override void Dot(Vector2 p, float r, Color c) { Put("dot", c, "", p.x, p.y, r); }
@@ -29,9 +28,8 @@ namespace Relab
             var words = File.ReadAllLines(a[0]).Where(l => l.Contains("#Relab_")).Select(l => l.Trim().Substring(7).Split(new[] { " = " }, 2, StringSplitOptions.None)).ToDictionary(k => k[0], k => k[1]);
             string[,] exp = { { "crewReport", "Crew Report" }, { "evaReport", "EVA Report" }, { "atmosphereAnalysis", "Atmosphere Analysis" }, { "temperatureScan", "Temperature Scan" }, { "barometerScan", "Atmospheric Pressure Scan" }, { "seismicScan", "Seismic Scan" }, { "gravityScan", "Gravity Scan" }, { "mobileMaterialsLab", "Materials Study" }, { "mysteryGoo", "Mystery Goo Observation" }, { "surfaceSample", "Surface Sample" } };
             for (int n = 0; n < exp.GetLength(0); n++) words["exp." + exp[n, 0]] = exp[n, 1];
-            foreach (bool pictures in new[] { false, true })
-                foreach (var page in new Dictionary<string, Action<Sheet>> { { "relay", ManualPages.Relay }, { "lab", ManualPages.Lab }, { "analyzer", ManualPages.Analyzer } })
-                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + (pictures ? "foto-" : "desenho-") + page.Key + ".txt"))) { ManualPages.Pictures = pictures; count = 0; page.Value(new Dump { o = o, words = words }); }
+                    foreach (var page in new Dictionary<string, Action<Sheet>> { { "relay", ManualPages.Relay }, { "lab", ManualPages.Lab }, { "analyzer", ManualPages.Analyzer } })
+                    using (var o = new StreamWriter(Path.Combine(a[1], a[2] + page.Key + ".txt"))) { count = 0; page.Value(new Dump { o = o, words = words }); }
         }
     }
 }

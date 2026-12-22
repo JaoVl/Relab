@@ -109,14 +109,14 @@ def drop(o): made.remove(o); bpy.data.objects.remove(o)
 F, R, B, L_ = 0, pi / 2, pi, -pi / 2
 core = lathe('Core', DARK, [(0, -0.2), (0.52, -0.2), (0.52, 0.2), (0, 0.2)], 40)
 for s in (1, -1):
-    lathe('Collar', METAL, [(0.50, s * 0.185), (0.612, s * 0.185), (0.625, s * 0.198), (0.625, s * 0.238), (0.613, s * 0.25), (0.545, s * 0.25), (0.53, s * 0.236), (0.50, s * 0.236)], 48, True)
-    lathe('End', DARK, [(0.505, s * 0.236), (0.40, s * 0.236), (0.39, s * 0.228), (0.24, s * 0.228), (0.23, s * 0.240), (0.19, s * 0.240), (0.18, s * 0.230), (0, s * 0.230)], 40)
+    lathe('Collar', METAL, [(0.50, s * 0.187), (0.612, s * 0.187), (0.625, s * 0.198), (0.625, s * 0.238), (0.613, s * 0.25), (0.545, s * 0.25), (0.53, s * 0.236), (0.50, s * 0.236)], 48, True)
+    lathe('End', DARK, [(0.529, s * 0.2365), (0.40, s * 0.2365), (0.39, s * 0.228), (0.24, s * 0.228), (0.23, s * 0.240), (0.19, s * 0.240), (0.18, s * 0.230), (0, s * 0.230)], 40)
     for i in range(8): t = 2 * pi * i / 8 + pi / 8; box('EndRib', METAL, 0, -0.315, s * 0.231, 0.03, 0.14, 0.012, t, 0.003)
-    lathe('Trim', LIME, [(0.55, s * 0.160), (0.603, s * 0.160), (0.603, s * 0.180), (0.55, s * 0.180)], 48, True)
+    lathe('Trim', LIME, [(0.55, s * 0.158), (0.603, s * 0.158), (0.603, s * 0.187), (0.55, s * 0.187)], 48, True)
 for q in (45, 135, 225, 315):
     arc('Panel', WHITE, q, 18.2, 0.50, 0.600, -0.152, 0.152)
     for dx in (-0.155, 0.155):
-        for z in (-0.13, 0.13): tube('Screw', METAL, dx * 0.98, -0.578, z, 0.008, 0.006, 'y', math.radians(q), 8, bevel=0)
+        for z in (-0.13, 0.13): tube('PanelScrew', METAL, dx * 0.98, -0.578, z, 0.008, 0.006, 'y', math.radians(q), 8, bevel=0)
 
 # ---------- flat bays on the four sides
 hole = tube('Hole', BLACK, 0, -0.5, 0, 0.140, 0.24, 'y', F, 32, bevel=0)
@@ -127,16 +127,19 @@ drop(hole)
 
 # front: round window with the sample carousel inside
 lathe('Well', BLACK, [(0.1395, 0.39), (0.1395, 0.578)], 32, axis='y', inside=True); tube('WellBack', DARK, 0, -0.392, 0, 0.142, 0.01, 'y', n=32, bevel=0)
-lathe('Rim', METAL, [(0.137, 0.565), (0.137, 0.592), (0.143, 0.600), (0.166, 0.600), (0.176, 0.590), (0.176, 0.565)], 40, True, axis='y')
+# it stands out past the green trim, which would otherwise cut through it
+lathe('Rim', METAL, [(0.137, 0.565), (0.137, 0.606), (0.143, 0.614), (0.168, 0.614), (0.176, 0.606), (0.176, 0.565)], 40, True, axis='y')
 lathe('RimLight', LAMP, [(0.1385, 0.540), (0.1385, 0.556), (0.132, 0.556), (0.132, 0.540)], 32, True, axis='y')
-for i in range(8): t = 2 * pi * i / 8 + pi / 8; tube('RimBolt', DARK, 0.156 * math.cos(t), -0.602, 0.156 * math.sin(t), 0.0075, 0.008, 'y', n=6, bevel=0)
-# the window's glass: a shallow cone with smooth shading, and a faint glare painted on it
-def glass_disc(r, y0, y1, n=20, x=0, z=0):
-    o = lathe('GlassDisc', GLASS, [(0, y1), (r, y0)], n, axis='y', at=(x, 0, z), group='glass', smooth=80); u = o.data.uv_layers.new(name='UVMap').data
-    for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; u[l.index].uv = ((v.x - x) / r / 2 + 0.5, (v.z - z) / r / 2 + 0.5)
-glass_disc(0.138, 0.578, 0.590)
+for i in range(8): t = 2 * pi * i / 8 + pi / 8; tube('RimBolt', DARK, 0.156 * math.cos(t), -0.616, 0.156 * math.sin(t), 0.0075, 0.008, 'y', n=6, bevel=0)
+# the window's glass: one flat plate of eight sides, its corners hidden inside the rim, with a faint glare painted on it
+def glass_disc(r, y):
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); f = bm.faces.new([bm.verts.new((r * math.cos(t), y, r * math.sin(t))) for t in (pi * i / 4 for i in range(8))]); f.normal_update()
+    if f.normal.y > 0: f.normal_flip()
+    for l in f.loops: l[uv].uv = (l.vert.co.x / r / 2 + 0.5, l.vert.co.z / r / 2 + 0.5)
+    add('GlassDisc', bm, GLASS, group='glass', smooth=0)
+glass_disc(0.1505, -0.590)
 RY = -0.455 # the carousel turns around the Y axis through (0, RY, 0)
-lathe('Plate', METAL, [(0, 0.452), (0.124, 0.452), (0.128, 0.448), (0.128, 0.436), (0, 0.436)], 32, axis='y', group='rotor')
+lathe('Plate', METAL, [(0, 0.452), (0.124, 0.452), (0.128, 0.448), (0.128, 0.436)], 32, axis='y', group='rotor')
 lathe('Hub', LIME, [(0, 0.500), (0.020, 0.500), (0.026, 0.494), (0.030, 0.452)], 20, axis='y', group='rotor')
 for i in range(6):
     r = Matrix.Rotation(2 * pi * i / 6, 4, 'Y')

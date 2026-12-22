@@ -59,17 +59,31 @@ for n_, o in enumerate(solid):
     away = 10 * (RINGS.index(kind(o)) if kind(o) in RINGS else n_ + 2); k = room.get(o.name.split('.')[0], 1.0); d = o.data.uv_layers['UVMap'].data; a = np.empty(len(d) * 2, 'f'); d.foreach_get('uv', a); a = a * k; side = turned_away(o); a[side] = a[side] * 0.5 + 3; a[0::2] += away; d.foreach_set('uv', a)
 use(solid); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, merge_overlap=True, shape_method='CONCAVE', margin_method='FRACTION', margin=0.004); bpy.ops.object.mode_set(mode='OBJECT')
 for o in solid: o.data.materials[0] = paint[o]
-def join(name, objs):
-    use(objs); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name
-    d = o.modifiers.new('tri', 'TRIANGULATE'); d.keep_custom_normals = True; bpy.ops.object.modifier_apply(modifier='tri'); return o
-parts = [[o for o in solid if o['group'] == g_] for g_ in ('body', 'rotor')]; body = join('Body', parts[0]); rotor = join('Rotor', parts[1]); glass = join('Glass', glass); glass.hide_render = True
-
-S.render.engine = 'CYCLES'; bk = S.render.bake; bk.margin = 10; bk.margin_type = 'EXTEND'; 
-for o in (body, rotor): o.data.materials.clear(); o.data.materials.append(LOW)
-front = {'body': body, 'rotor': rotor}; mats = {o.data.materials[0] for o in HIGH}
-# one object per mold: the bake looks at each source object in turn
+# the hazard stripe has three colours at its edge and a compressed block holds two: its corners go to the corners of blocks (4 pixels of the game's texture)
+GRID = 4 / (1024 if 'WZ' not in globals() else 512)
+for o in [h for h in HIGH if kind(h) == 'Stripe']:
+    c = sum((v.co for v in o.data.vertices), Vector()) / 4; best = min(((f.center - c).length, l_, f) for l_ in solid if kind(l_) == 'Bay' for f in l_.data.polygons if abs(f.normal.y) > 0.9 and f.center.y > 0.5); f = best[2]; m = best[1].data; uv = m.uv_layers['UVMap'].data
+    p, q, r = [m.vertices[m.loops[l].vertex_index].co for l in f.loop_indices[:3]]; tp, tq, tr = [uv[l].uv for l in f.loop_indices[:3]]; M_ = np.array([[*(q - p).xz], [*(r - q).xz]]); T_ = np.array([[*(tq - tp)], [*(tr - tq)]]); J = np.linalg.solve(M_, T_)
+    for v in o.data.vertices: t = np.array(tp) + (np.array(v.co.xz) - np.array(p.xz)) @ J; v.co.x, v.co.z = np.array(p.xz) + (np.round(t / GRID) * GRID - np.array(tp)) @ np.linalg.inv(J)
+    print('STRIPE', [tuple(round(x, 3) for x in v.co) for v in o.data.vertices])
+S.render.engine = 'CYCLES'; bk = S.render.bake; 
+mats = {o.data.materials[0] for o in HIGH}
+# what is baked together: a piece takes its picture only from its own detailed pieces, never from a neighbour that touches it
+PASS = (('Collar Drawer Frame Rail Knob WellBack Plate Bumper', 'Latch Screen Mark'), ('End Bay Fins Case', 'EndRib Screw CaseName Led Key Switch Socket Stripe Intake DrawerGap Fin Band'), ('Core Trim Handle Hub Foot', ''), ('Rim HandleLeg RailLeg FinPost Tube Panel', 'RimBolt Cap PanelScrew Name Name2'), ('Well', 'RimLight'))
 def melt(o): use(o); bpy.ops.object.join(); return bpy.context.view_layer.objects.active
-HIGH = [melt(l_) for l_ in [[h for h in HIGH if h['group'] == g_] for g_ in front]]
+def copied(o):
+    c = o.copy(); c.data = o.data.copy(); S.collection.objects.link(c)
+    if kind(o) in RINGS: # the four quarters share one strip: it is taken away from the window, whose shade would show on all of them
+        bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(f.calc_center_median().xy) < 0], context='FACES_ONLY'); bm.to_mesh(c.data); bm.free()
+    return c
+for o in solid: o.data.materials.clear(); o.data.materials.append(LOW)
+steps = []
+for low_, more in PASS:
+    a = [o for o in solid if kind(o) in low_.split()]; b = [o for o in HIGH if kind(o) in (low_ + ' ' + more).split()]; assert not a or b, low_
+    if a: steps.append((a, b))
+assert sum(len(a) for a, b in steps) == len(solid) and sum(len(b) for a, b in steps) == len(HIGH), [kind(o) for o in HIGH if not any(o in b for a, b in steps)]
+steps = [(melt([copied(o) for o in a]), melt(b)) for a, b in steps]; HIGH = [b for a, b in steps]
+for o in solid: o.hide_render = True
 try:
     p_ = bpy.context.preferences.addons['cycles'].preferences; p_.compute_device_type = 'OPTIX'; p_.get_devices()
     for d_ in p_.devices: d_.use = d_.type == 'OPTIX'
@@ -79,7 +93,15 @@ bk.use_selected_to_active = True; bk.cage_extrusion = 0.018; bk.max_ray_distance
 def image(name, data):
     i = bpy.data.images.get(name)
     if i: bpy.data.images.remove(i)
-    i = bpy.data.images.new(name, SIZE, SIZE, alpha=False); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return i
+    i = bpy.data.images.new(name, SIZE, SIZE, alpha=True); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return i
+# the colours go on past the edge of each island, or the smaller sizes of the texture would mix with the empty space
+def spread(img, empty):
+    a = np.empty(SIZE * SIZE * 4, 'f'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4); c, on = a[..., :3], a[..., 3] > 0.5
+    for _ in range(12):
+        t = np.zeros_like(c); k = np.zeros((SIZE, SIZE), 'f')
+        for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)): n = np.roll(on, d, ax); t += np.roll(c, d, ax) * n[..., None]; k += n
+        new = ~on & (k > 0); c[new] = t[new] / k[new][:, None]; on = on | new
+    c[~on] = empty; a[..., 3] = 1; img.pixels.foreach_set(a.ravel()); img.update()
 def bake(name, kind, data, samples, source=None):
     import time; t0 = time.time()
     img = image(name, data); undo = []; S.cycles.samples = samples
@@ -90,13 +112,13 @@ def bake(name, kind, data, samples, source=None):
             e = t.nodes.new('ShaderNodeEmission'); out = next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL'); source(t, b, e); t.links.new(e.outputs[0], out.inputs['Surface']); undo.append((t, e, out, b))
         if kind == 'NORMAL':
             v = t.nodes.new('ShaderNodeBevel'); v.samples = 8; v.inputs['Radius'].default_value = 0.004; t.links.new(v.outputs['Normal'], b.inputs['Normal']); undo.append((t, v))
-    for k, (g_, o) in enumerate(front.items()):
-        for h in front.values(): h.hide_render = h is not o
-        use([o] + [h for h in HIGH if h['group'] == g_]); bpy.ops.object.bake(type=kind, use_clear=k == 0, margin=10, uv_layer='UVMap')
+    for k, (o, h) in enumerate(steps):
+        for q, _ in steps: q.hide_render = q is not o
+        use([o, h]); bpy.ops.object.bake(type=kind, use_clear=k == 0, margin=0, uv_layer='UVMap')
     for u in undo:
         if len(u) == 4: u[0].links.new(u[3].outputs[0], u[2].inputs['Surface'])
         u[0].nodes.remove(u[1])
-    img.filepath_raw = os.path.join(BAKE, name + '.png'); img.file_format = 'PNG'; img.save(); print('BAKE', name, round(time.time() - t0, 1), flush=True)
+    spread(img, (0.5, 0.5, 1) if kind == 'NORMAL' else (0, 0, 0)); img.filepath_raw = os.path.join(BAKE, name + '.png'); img.file_format = 'PNG'; img.save(); print('BAKE', name, round(time.time() - t0, 1), flush=True)
 def follow(t, sock, e):
     if sock.links: t.links.new(sock.links[0].from_socket, e.inputs['Color'])
     else: e.inputs['Color'].default_value = tuple(sock.default_value)
@@ -107,6 +129,12 @@ def glow(t, b, e):
     if b.inputs['Emission Strength'].default_value > 0: follow(t, b.inputs['Emission Color'], e)
     else: e.inputs['Color'].default_value = (0, 0, 0, 1)
 bake('color', 'EMIT', False, 16, color); bake('gloss', 'EMIT', True, 1, gloss); bake('glow', 'EMIT', False, 4, glow); bake('normal', 'NORMAL', True, 16); bake('ao', 'AO', True, 48)
+
+def join(name, objs):
+    use(objs); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name
+    d = o.modifiers.new('tri', 'TRIANGULATE'); d.keep_custom_normals = True; bpy.ops.object.modifier_apply(modifier='tri'); return o
+parts = [[o for o in solid if o['group'] == g_] for g_ in ('body', 'rotor')]; body = join('Body', parts[0]); rotor = join('Rotor', parts[1]); glass = join('Glass', glass); glass.hide_render = True
+for a, b in steps: bpy.data.objects.remove(a)
 
 # raw mesh in the game's axes: x, z up, y forward; the mirror also turns the triangles around
 def dump(o, at=(0, 0, 0)):
