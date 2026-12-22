@@ -67,7 +67,7 @@ namespace Relab
             sizeIcon = Ui.Drawing(size.transform, 0, 0, 30, null); sizeIcon.enabled = true; sizeIcon.color = Ui.Bright;
             full = PlayerPrefs.GetInt(FullKey, 0) == 1; Resize();
             pages = new IPage[] { lab = new LabPage(addon, win), relay = new RelayPage(addon, win) };
-            title = Ui.Txt(win, Ui.RightX, 503, 950, 66, 60, Ui.Bright, ""); title.enableWordWrapping = false; phase = Ui.Txt(win, Ui.RightX, 463, 950, 34, 30, Ui.Dim, "");
+            title = Ui.Txt(win, Ui.RightX, 500, 950, 66, 60, Ui.Bright, ""); title.enableWordWrapping = false; phase = Ui.Txt(win, Ui.RightX, 461, 950, 34, 30, Ui.Dim, "");
             atom = Ui.Drawing(win, -316, 486, 44, Icons.Science()); atom.color = Ui.Blue; science = Ui.Txt(win, -238, 486, 100, 44, 40, Ui.Bright, "", TextAlignmentOptions.Left);
             Tab(addon.Busy ? 0 : tab);
         }
@@ -97,7 +97,7 @@ namespace Relab
             // no warp o jogo piscaria atrás da janela: escurece o fundo; fora dele o jogo fica livre em volta
             if (!full) { var c = shade.color; c.a = Mathf.MoveTowards(c.a, busy ? 0.97f : 0, Time.unscaledDeltaTime * 4); shade.color = new Color(0.03f, 0.03f, 0.045f, c.a); }
             shade.raycastTarget = busy || full;
-            Hold(busy || full || RectTransformUtility.RectangleContainsScreenPoint(win, Input.mousePosition, null));
+            Hold(busy || full || RectTransformUtility.RectangleContainsScreenPoint(win, Ui.Mouse, null));
         }
     }
 }

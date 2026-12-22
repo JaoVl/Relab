@@ -256,7 +256,7 @@ namespace Relab
         Quaternion shotLook; Vector3 shotEye;
         void LateUpdate()
         {
-            int under = Under(Input.mousePosition); over = under < 0 ? null : hot[under]; hot.Clear(); hotAt.Clear(); hotShip.Clear(); hotName.Clear(); foreach (var t in fleetNames) t.enabled = false;
+            int under = Under(Ui.Mouse); over = under < 0 ? null : hot[under]; hot.Clear(); hotAt.Clear(); hotShip.Clear(); hotName.Clear(); foreach (var t in fleetNames) t.enabled = false;
             lines.Clear(); foreach (var t in stopNames) t.enabled = false;
             if (dest == null) destName.enabled = false; otherName.enabled = false;
             if (body == null || body.scaledBody == null || vessel == null) { bodyName.text = shipName.text = ""; foreach (var t in relayNames) t.enabled = false; lines.SetVerticesDirty(); return; }

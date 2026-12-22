@@ -23,6 +23,7 @@ namespace Relab
         // Quantos dados o jogo daria por ele: a conta é a da própria janela de experimentos do jogo, feita numa cópia
         float Value(ScienceData d)
         {
+            if (Worth.Counts && ResearchAndDevelopment.GetSubjectByID(d.subjectID) == null) return (float)Worth.LabData(lab.vessel, d, 1); // assunto que o jogo ainda não registrou: a janela dele daria 1
             try
             {
                 var c = ScienceData.CopyOf(d); Callback<ScienceData> none = x => { };

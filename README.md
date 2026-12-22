@@ -6,7 +6,7 @@
 
 Kerbal Space Program 1.12.5 · English and Portuguese
 
-<img src="docs/lab.gif" width="800" alt="The Lab tab during a time warp">
+<img src="docs/lab.gif" width="800" alt="Converting experiments to data and warping in the Lab tab">
 
 </div>
 
@@ -35,7 +35,7 @@ Pick a goal. Relab warps time, sends the science when the lab is full and goes o
 Send experiments from one ship to another through your satellites.
 
 <div align="center">
-<img src="docs/relay.gif" width="800" alt="Sending experiments from the Mun to Kerbin through two satellites">
+<img src="docs/relay.gif" width="800" alt="Sending an experiment from the Mun to Kerbin through a satellite">
 </div>
 
 1. Choose the destination. From the Space Center or the Tracking Station, choose the sender too.

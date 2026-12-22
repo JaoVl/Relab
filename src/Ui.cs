@@ -16,6 +16,9 @@ namespace Relab
                                      Bright = new Color32(236, 238, 242, 255), Dim = new Color32(158, 157, 168, 255);
         static Sprite ring, frame, plate;
 
+        // O mesmo mouse que os botões enxergam
+        public static Vector2 Mouse { get { var e = UnityEngine.EventSystems.EventSystem.current; var m = e == null ? null : e.currentInputModule; return m == null ? (Vector2)Input.mousePosition : m.input.mousePosition; } }
+
         public static RectTransform Node(string name, Transform parent, float x, float y, float w, float h, params Type[] parts)
         {
             var go = new GameObject(name, typeof(RectTransform)); go.layer = 5;

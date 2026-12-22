@@ -28,7 +28,7 @@ namespace Relab
             string place = body == null ? rest : body.displayName.LocalizeRemoveGender();
             if (biome != "") place += " - " + ScienceUtil.GetBiomedisplayName(body, biome);
             if (sit != "") place += " - " + Text.L("sit" + sit);
-            return new Experiment { id = id, kind = kind, body = body == null ? "" : body.name, title = exp != null ? exp.experimentTitle : kind, place = place, weight = Weight(exp, body, sit) };
+            return new Experiment { id = id, kind = kind, body = body == null ? "" : body.name, title = exp != null ? exp.experimentTitle.Replace("\u2122", "") : kind, place = place, weight = Weight(exp, body, sit) };
         }
         // "experimento@AstroSituaçãoBioma" em partes; devolve o que vem depois do @
         public static string Split(string id, out string kind, out CelestialBody body, out string sit, out string biome)
